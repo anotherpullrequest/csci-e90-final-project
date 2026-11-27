@@ -22,13 +22,9 @@ class DataStack(cdk.Stack):
                                                  partition_key=ddb.Attribute(name=attr, type=ddb.AttributeType.STRING))
             self.tables[name] = table
             cdk.CfnOutput(self, f"Table{name.title()}", value=table.table_name)
+        # CORS is set by the web stack (it knows the CloudFront origin; setting it here would be a stack cycle).
         self.photos_bucket = s3.Bucket(
             self, "Photos", event_bridge_enabled=True, block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
             enforce_ssl=True, encryption=s3.BucketEncryption.S3_MANAGED,
-            cors=[s3.CorsRule(allowed_methods=[s3.HttpMethods.POST, s3.HttpMethods.GET],
-                              allowed_origins=self.cors_origins(), allowed_headers=["*"], max_age=3000)],
             removal_policy=cdk.RemovalPolicy.DESTROY, auto_delete_objects=True)
         cdk.CfnOutput(self, "PhotosBucket", value=self.photos_bucket.bucket_name)
-
-    def cors_origins(self) -> list[str]:
-        return ["*"]  # tightened in Task 14

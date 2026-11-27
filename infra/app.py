@@ -1,4 +1,5 @@
 """CDK app: python infra/app.py (via cdk.json). Requires -c budget_email=<address>."""
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from infra.stacks.budget import BudgetStack  # noqa: E402
 from infra.stacks.data import DataStack  # noqa: E402
 from infra.stacks.identity import IdentityStack  # noqa: E402
 from infra.stacks.pipeline import PipelineStack  # noqa: E402
+from infra.stacks.web import WebStack  # noqa: E402
 
 DEFAULT_MODEL_ID = "us.anthropic.claude-sonnet-4-6"  # Task 2 spike findings
 
@@ -22,16 +24,19 @@ def build(app: cdk.App) -> SimpleNamespace:
     email = app.node.try_get_context("budget_email")
     if not email:
         raise ValueError("Missing context budget_email: run cdk with -c budget_email=<address>")
-    env = cdk.Environment(account=app.node.try_get_context("account"), region="us-east-1")
+    env = cdk.Environment(account=app.node.try_get_context("account") or os.environ.get("CDK_DEFAULT_ACCOUNT"),
+                          region="us-east-1")
     model_id = app.node.try_get_context("bedrock_model_id") or DEFAULT_MODEL_ID
     identity = IdentityStack(app, "PokeManagerIdentity", env=env)
     data = DataStack(app, "PokeManagerData", env=env)
     pipeline = PipelineStack(app, "PokeManagerPipeline", tables=data.tables, photos_bucket=data.photos_bucket,
                              model_id=model_id, kb_id=app.node.try_get_context("kb_id"), env=env)
+    web = WebStack(app, "PokeManagerWeb", user_pool=identity.user_pool, tables=data.tables,
+                   photos_bucket=data.photos_bucket, model_id=model_id, env=env)
     budget = BudgetStack(app, "PokeManagerBudget", email=email, env=env)
-    for stack in (identity, data, pipeline, budget):
+    for stack in (identity, data, pipeline, web, budget):
         cdk.Tags.of(stack).add("project", "pokemanager")
-    return SimpleNamespace(identity=identity, data=data, pipeline=pipeline, budget=budget)
+    return SimpleNamespace(identity=identity, data=data, pipeline=pipeline, web=web, budget=budget)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from aws_cdk.assertions import Template
 @pytest.fixture(scope="session")
 def stacks():
     from infra.app import build
-    app = cdk.App(context={"budget_email": "you@example.com"})
+    app = cdk.App(context={"budget_email": "you@example.com", "account": "123456789012"})
     return build(app)
 
 
