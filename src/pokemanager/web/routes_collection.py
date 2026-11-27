@@ -1,5 +1,5 @@
 """Collection page and (Task 13) the card / grade page."""
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from pokemanager.models import User
 from pokemanager.web.auth import current_user
@@ -28,3 +28,19 @@ def collection(request: Request, user: User = Depends(current_user)):
                      "image": photo_url(deps, item.front_key, card.image_url if card else None)})
     return request.app.state.templates.TemplateResponse(
         request, "collection.html", {"user": user, "rows": rows, "total_cents": total})
+
+
+@router.get("/cards/{item_id}")
+def card_page(item_id: str, request: Request, user: User = Depends(current_user)):
+    deps = request.app.state.deps
+    item = deps.repos.inventory.get(user.sub, item_id)
+    if item is None:
+        raise HTTPException(404, "not found")
+    card = deps.repos.catalog.get(item.card_id)
+    prices = deps.repos.prices.get(item.card_id)
+    graded = deps.repos.grading.get(user.sub, item_id)
+    est, result = graded if graded else (None, None)
+    return request.app.state.templates.TemplateResponse(request, "card.html", {
+        "user": user, "item": item, "card": card, "prices": prices, "est": est, "result": result,
+        "front": photo_url(deps, item.front_key, card.image_url if card else None),
+        "back": photo_url(deps, item.back_key)})

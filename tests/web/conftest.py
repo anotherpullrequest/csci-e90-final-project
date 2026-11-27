@@ -69,3 +69,23 @@ def ready_upload(deps):
 
 def decode_policy(post):
     return json.loads(base64.b64decode(post["fields"]["policy"]))
+
+
+@pytest.fixture
+def graded_item(deps, ready_upload):
+    deps.repos.inventory.add(InventoryItem("ash", ready_upload, "sv03.5-199", "photos/ash/u1/front.jpg",
+                                           "photos/ash/u1/back.jpg", "2026-11-27T00:00:00Z"))
+    return ready_upload
+
+
+@pytest.fixture
+def graded_item_no_prices(deps):
+    deps.repos.inventory.add(InventoryItem("ash", "np1", "sv03.5-025", None, None, "2026-11-27T00:00:00Z"))
+    deps.repos.grading.put("ash", "np1", estimate({9: 0.5, 8: 0.5}), None)
+    return "np1"
+
+
+@pytest.fixture
+def misty_item(deps):
+    deps.repos.inventory.add(InventoryItem("misty", "m1", "sv03.5-199", None, None, "2026-11-27T00:00:00Z"))
+    return "m1"

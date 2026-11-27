@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ card.name if card else item.card_id }} · PokeManager{% endblock %}
+{% block content %}
+<p><a href="/">← Collection</a></p>
+<div class="row" style="align-items:flex-start">
+  <div class="panel" style="flex:0 1 340px">
+    <div class="row">
+      {% if front %}<img src="{{ front }}" alt="Front" style="width:150px;border-radius:6px">{% endif %}
+      {% if back %}<img src="{{ back }}" alt="Back" style="width:150px;border-radius:6px">{% endif %}
+    </div>
+    <h1 style="margin-top:12px">{{ card.name if card else item.card_id }}</h1>
+    <div class="muted">{% if card %}{{ card.set_name }} · #{{ card.local_id }}/{{ card.set_card_count }} · {{ card.card_id }}{% endif %}</div>
+    <p>Raw value: <strong>{{ (prices.raw_cents if prices else None) | money }}</strong></p>
+  </div>
+  <div style="flex:1 1 420px">
+    {% if est %}
+    <div class="panel">
+      <h2 style="margin:0 0 8px;font-size:18px">Likely PSA {{ est.grade_low }}{% if est.grade_high != est.grade_low %}–{{ est.grade_high }}{% endif %}</h2>
+      <div class="muted">Confidence {{ "%.0f" | format(est.confidence * 100) }}% · estimated from photos, not an official grade</div>
+      <table style="margin-top:10px">
+        <tr><th>Centering</th><td class="num">{{ "%.1f" | format(est.centering.score) }}</td><td>{{ est.centering_lr }} L/R · {{ est.centering_tb }} T/B — {{ est.centering.note }}</td></tr>
+        <tr><th>Corners</th><td class="num">{{ "%.1f" | format(est.corners.score) }}</td><td>{{ est.corners.note }}</td></tr>
+        <tr><th>Edges</th><td class="num">{{ "%.1f" | format(est.edges.score) }}</td><td>{{ est.edges.note }}</td></tr>
+        <tr><th>Surface</th><td class="num">{{ "%.1f" | format(est.surface.score) }}</td><td>{{ est.surface.note }}</td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <h2 style="margin:0 0 8px;font-size:18px">Is grading worth it?</h2>
+      {% if result %}
+      <table>
+        <tr><td>Expected graded value</td><td class="num">{{ result.expected_graded_cents | money }}</td></tr>
+        <tr><td>Raw value</td><td class="num">−{{ result.raw_cents | money }}</td></tr>
+        <tr><td>Grading fee</td><td class="num">−{{ result.fee_cents | money }}</td></tr>
+        <tr><td>Shipping &amp; insurance</td><td class="num">−{{ result.shipping_cents | money }}</td></tr>
+        <tr><th>Estimated gain</th><th class="num">{{ result.est_gain_cents | money }}</th></tr>
+      </table>
+      <p class="{{ 'good' if result.worth_it else 'bad' }}" style="font-size:17px">{{ "Worth grading" if result.worth_it else "Not worth grading" }}</p>
+      {% else %}
+      <p class="muted">No price data — can't judge.</p>
+      {% endif %}
+      <button class="btn" type="button" disabled>Submit for grading</button>
+      <span class="muted">via assistant (coming in Plan 2)</span>
+    </div>
+    {% else %}
+    <div class="panel muted">No grading estimate for this card.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
