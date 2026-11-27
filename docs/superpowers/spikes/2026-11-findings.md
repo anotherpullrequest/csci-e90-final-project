@@ -84,4 +84,31 @@ The Gateway execution role needs `bedrock-agentcore:PartiallyAuthorizeActions`, 
 
 ## Vision (Task 2)
 
-See below.
+### Model choice
+
+**`BEDROCK_MODEL_ID = us.anthropic.claude-sonnet-4-6`**
+
+`aws bedrock list-inference-profiles` lists the Claude 5.x profiles (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.x). But Converse returns `AccessDeniedException: … is not available for this account` for all of them, and for Opus 4.8. The only invocable Claude models are `us.anthropic.claude-sonnet-4-6` and `us.anthropic.claude-haiku-4-5-20251001-v1:0`.
+
+**Follow-up for the author:** request access to Sonnet 5.5 in the Bedrock console if you want it. The model ID is config, so switching is a one-line change.
+
+### Results
+
+The samples are 5 TCGdex scans from set 151 (`sv03.5`), 600×825 JPEG: 006 Charizard ex, 025 Pikachu, 151 Mew ex, 166 Bulbasaur, 199 Charizard ex. The raw output is in `spikes/vision/results.jsonl`.
+
+| Model | Correct (name + number) | Latency, each | Input tokens | Set name |
+|---|---|---|---|---|
+| Sonnet 4.6 | **5/5** | 1.3–1.6 s | ~1,500 | "151" every time |
+| Haiku 4.5 | 4/5 (read 166/165 as 165/165) | ~0.95 s | ~1,500 | "Scarlet & Violet" (the series, not the set) |
+
+**Prompt wording that helped** (kept in `try_identify.py`, reused in Task 5):
+- Ask for the collector number "exactly, including leading zeros".
+- Tell the model to say `unknown` when the set name isn't printed, rather than guessing.
+- Give a fixed list of `variant` values.
+
+Sonnet's `variant` values were sensible. Haiku called everything "holo".
+
+### Consequences
+- **Matching:** the collector number is the reliable key, and the set name is a weak signal. Haiku returns the series rather than the set. This matches the Task 4 rule: number first, `0.5 ×` the set ratio, `+1.0` when the set count matches.
+- **Leading zeros:** TCGdex `localId` values keep their leading zeros (`"006"`, `"025"`). The plan's matcher strips leading zeros from the photo's number. **Task 4 must normalize the catalog `local_id` the same way**, ruled in the ledger.
+- These scans are clean. Real phone photos (glare, angle, sleeves) will be harder. Re-run `try_identify.py` on the author's photos when they exist.
