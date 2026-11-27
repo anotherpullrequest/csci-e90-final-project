@@ -8,6 +8,10 @@
   <p class="bad">We couldn't process these photos.</p>
   <p class="muted">{{ upload.error }}</p>
   <a class="btn" href="/add">Try again</a>
+  <p class="muted" style="margin-top:12px">Or, if the photos are fine, pick the card yourself:</p>
+  <input type="search" name="q" placeholder="Card name" hx-get="/catalog/search" hx-vals='{"upload_id": "{{ upload.upload_id }}"}'
+         hx-trigger="input changed delay:300ms" hx-target="#search-results">
+  <div id="search-results"></div>
 </div>
 {% elif upload.status == "confirmed" %}
 <div class="panel">Added. <a href="/cards/{{ upload.upload_id }}">Open the card</a>.</div>

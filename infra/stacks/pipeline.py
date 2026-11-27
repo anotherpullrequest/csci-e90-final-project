@@ -10,6 +10,8 @@ from aws_cdk import aws_stepfunctions_tasks as tasks
 from aws_cdk.aws_ecr_assets import Platform
 from constructs import Construct
 
+from infra.stacks.assets import ASSET_EXCLUDES
+
 ROOT = str(Path(__file__).resolve().parents[2])
 HANDLERS = "pokemanager.pipeline.handlers"
 UNUSED = "unused-by-pipeline"
@@ -34,12 +36,13 @@ class PipelineStack(cdk.Stack):
                 self, name,
                 code=lambda_.DockerImageCode.from_image_asset(
                     ROOT, file="docker/lambda.Dockerfile", cmd=[f"{HANDLERS}.{handler}"], platform=Platform.LINUX_ARM64,
-                    exclude=["cdk.out", ".venv", ".git", "spikes", "docs", "tests", "**/__pycache__", ".superpowers",
-                             "*.pdf", "build", "diagrams"]),
-                architecture=lambda_.Architecture.ARM_64, memory_size=1024, timeout=cdk.Duration.seconds(60),
+                    exclude=ASSET_EXCLUDES),
+                architecture=lambda_.Architecture.ARM_64, memory_size=1024, timeout=cdk.Duration.seconds(120),
                 environment=env)
-            for t in tables.values():
-                t.grant_read_write_data(f)
+            for name in ("catalog", "prices"):
+                tables[name].grant_read_data(f)
+            for name in ("uploads", "grading"):
+                tables[name].grant_read_write_data(f)
             photos_bucket.grant_read(f)
             f.add_to_role_policy(iam.PolicyStatement(
                 actions=["bedrock:InvokeModel", "bedrock:Converse"],

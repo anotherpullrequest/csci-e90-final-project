@@ -1,4 +1,5 @@
 """Add-card flow: presigned uploads, status polling, confirm, catalog search."""
+import time
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -16,6 +17,8 @@ MAX_MANIFEST_BYTES = 1024
 UPLOAD_TTL = 300
 PHOTO_TYPES = {"image/jpeg", "image/png"}
 PROCESSING = {"uploaded", "identifying", "grading"}
+STALE_AFTER_SECONDS = 360  # state machine timeout is 5 minutes
+STALE_MESSAGE = "Processing took too long. Please try again."
 
 
 def _render(request: Request, template: str, ctx: dict):
@@ -60,6 +63,9 @@ async def create_upload(request: Request, user: User = Depends(current_user)):
 def upload_status(upload_id: str, request: Request, user: User = Depends(current_user)):
     deps = request.app.state.deps
     upload = _own_upload(deps, user, upload_id)
+    if upload.status in PROCESSING and upload.created_at and time.time() - upload.created_at > STALE_AFTER_SECONDS:
+        deps.repos.uploads.set_status(user.sub, upload_id, "failed", error=STALE_MESSAGE, unless=("confirmed", "ready"))
+        upload = _own_upload(deps, user, upload_id)
     best = deps.repos.catalog.get(upload.best_card_id) if upload.best_card_id else None
     alternatives = [c for c in (deps.repos.catalog.get(i) for i in upload.alternative_ids) if c]
     return _render(request, "upload_status.html", {

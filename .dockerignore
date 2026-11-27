@@ -1,0 +1,15 @@
+.env
+.env.*
+*.pem
+.demo-password
+cdk.out
+.venv
+.git
+spikes
+docs
+tests
+**/__pycache__
+.superpowers
+*.pdf
+build
+diagrams

@@ -1,4 +1,6 @@
 """Estimate a card's grade from front and back photos. The model scores; code normalizes."""
+import json
+
 from pokemanager.models import GradeEstimate, SubScore
 from pokemanager.vision.bedrock import VisionError, converse_tool
 
@@ -36,7 +38,17 @@ def grade_range(probs: dict[int, float], coverage: float = 0.8) -> tuple[int, in
     return min(taken), max(taken)
 
 
+def _maybe_json(raw):
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except ValueError as e:
+            raise VisionError("record_grade field is not valid JSON") from e
+    return raw
+
+
 def _sub(raw) -> SubScore:
+    raw = _maybe_json(raw)
     try:
         return SubScore(float(raw["score"]), str(raw.get("note", "")))
     except (KeyError, TypeError, ValueError) as e:
@@ -44,8 +56,11 @@ def _sub(raw) -> SubScore:
 
 
 def _normalize(raw) -> dict[int, float]:
+    raw = _maybe_json(raw)
+    if not isinstance(raw, dict):
+        raise VisionError("record_grade grade_probabilities is not an object")
     clean = {}
-    for k, v in (raw or {}).items():
+    for k, v in raw.items():
         try:
             g, p = int(k), float(v)
         except (TypeError, ValueError):

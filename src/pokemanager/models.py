@@ -78,6 +78,7 @@ class Upload:
     best_card_id: str | None
     alternative_ids: list[str]
     error: str | None
+    created_at: int | None = None  # epoch seconds
 
 
 @dataclass(frozen=True)

@@ -23,7 +23,7 @@ def test_three_pipeline_functions_with_handlers(templates):
     assert cmds == ["pokemanager.pipeline.handlers.fail_handler", "pokemanager.pipeline.handlers.grade_handler",
                     "pokemanager.pipeline.handlers.identify_handler"]
     for f in fns.values():
-        assert f["Properties"]["MemorySize"] == 1024 and f["Properties"]["Timeout"] == 60
+        assert f["Properties"]["MemorySize"] == 1024 and f["Properties"]["Timeout"] == 120
 
 
 def test_pipeline_can_invoke_bedrock(templates):
@@ -69,3 +69,18 @@ def test_missing_budget_email_fails_clearly():
     from infra.app import build
     with pytest.raises(ValueError, match="budget_email"):
         build(cdk.App())
+
+
+def test_pipeline_cannot_touch_sessions_or_inventory(templates):
+    policies = json.dumps(templates.pipeline.find_resources("AWS::IAM::Policy"))
+    assert "SessionsTable" not in policies and "InventoryTable" not in policies
+    assert "UploadsTable" in policies and "CatalogTable" in policies
+
+
+def test_docker_assets_exclude_secrets():
+    from pathlib import Path
+
+    from infra.stacks.assets import ASSET_EXCLUDES
+    assert {".env", ".env.*", "*.pem"} <= set(ASSET_EXCLUDES)
+    ignore = Path(".dockerignore").read_text().split()
+    assert ".env" in ignore and "*.pem" in ignore

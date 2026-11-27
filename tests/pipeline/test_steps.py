@@ -6,7 +6,7 @@ from pokemanager.pipeline.steps import run_fail, run_grade, run_identify
 
 def test_identify_then_grade_reaches_ready(deps):
     out = run_identify("ash", "u1", deps)
-    assert out == {"user_sub": "ash", "upload_id": "u1", "card_id": "sv03.5-199"}
+    assert out == {"user_sub": "ash", "upload_id": "u1", "card_id": "sv03.5-199", "skipped": False}
     u = deps.repos.uploads.get("ash", "u1")
     assert u.status == "grading" and u.best_card_id == "sv03.5-199" and u.alternative_ids == ["sv04-199"]
     run_grade("ash", "u1", out["card_id"], deps)
@@ -52,3 +52,32 @@ def test_fail_handler_accepts_state_machine_input(deps, monkeypatch):
     assert u.status == "failed" and "could not decode image" in u.error
     handlers.fail_handler({"user_sub": "ash", "upload_id": "u1", "error": {"Cause": "x"}}, None)
     assert deps.repos.uploads.get("ash", "u1").error == "x"
+
+
+def test_duplicate_event_after_confirm_is_ignored(deps):
+    out = run_identify("ash", "u1", deps)
+    run_grade("ash", "u1", out["card_id"], deps)
+    deps.repos.uploads.set_status("ash", "u1", "confirmed")
+    before = deps.repos.grading.get("ash", "u1")
+    again = run_identify("ash", "u1", deps)
+    assert again["skipped"] is True
+    run_grade("ash", "u1", again["card_id"], deps)
+    run_fail("ash", "u1", "late failure", deps)
+    assert deps.repos.uploads.get("ash", "u1").status == "confirmed"
+    assert deps.repos.grading.get("ash", "u1") == before
+
+
+def test_grade_handler_skips_skipped(deps, monkeypatch):
+    monkeypatch.setattr(handlers, "_deps", lambda: deps)
+    out = handlers.grade_handler({"user_sub": "ash", "upload_id": "u1", "card_id": None, "skipped": True}, None)
+    assert out["status"] == "skipped" and deps.repos.grading.get("ash", "u1") is None
+
+
+def test_bedrock_client_uses_adaptive_retries(aws, monkeypatch):
+    from pokemanager.pipeline.steps import Deps
+    from tests.config_env import REQUIRED_ENV
+    for k, v in REQUIRED_ENV.items():
+        monkeypatch.setenv(k, v)
+    d = Deps.from_env()
+    assert d.bedrock.meta.config.retries["mode"] == "adaptive"
+    assert d.bedrock.meta.config.read_timeout >= 90

@@ -22,6 +22,9 @@ def identify_handler(event, ctx):
 
 
 def grade_handler(event, ctx):
+    if event.get("skipped"):
+        log.info("skip duplicate upload=%s", event["upload_id"])
+        return {"user_sub": event["user_sub"], "upload_id": event["upload_id"], "status": "skipped"}
     log.info("grade upload=%s", event["upload_id"])
     run_grade(event["user_sub"], event["upload_id"], event.get("card_id"), _deps())
     return {"user_sub": event["user_sub"], "upload_id": event["upload_id"], "status": "ready"}

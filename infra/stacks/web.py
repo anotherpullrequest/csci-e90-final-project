@@ -12,6 +12,8 @@ from aws_cdk import custom_resources as cr
 from aws_cdk.aws_ecr_assets import Platform
 from constructs import Construct
 
+from infra.stacks.assets import ASSET_EXCLUDES
+
 ROOT = str(Path(__file__).resolve().parents[2])
 CLOUDFRONT_PREFIX_LIST = "com.amazonaws.global.cloudfront.origin-facing"
 
@@ -35,8 +37,7 @@ class WebStack(cdk.Stack):
             task_image_options=patterns.ApplicationLoadBalancedTaskImageOptions(
                 image=ecs.ContainerImage.from_asset(
                     ROOT, file="docker/web.Dockerfile", platform=Platform.LINUX_ARM64,
-                    exclude=["cdk.out", ".venv", ".git", "spikes", "docs", "tests", "**/__pycache__", ".superpowers",
-                             "*.pdf", "build", "diagrams"]),
+                    exclude=ASSET_EXCLUDES),
                 container_port=8000,
                 secrets={"SESSION_SECRET": ecs.Secret.from_secrets_manager(session_secret)}),
             circuit_breaker=ecs.DeploymentCircuitBreaker(rollback=True))

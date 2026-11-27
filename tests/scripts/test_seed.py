@@ -29,11 +29,11 @@ def test_seed_is_idempotent(repos):
     counts = seed(["sv03.5"], env)
     assert len(env.repos.catalog.all_cards()) == 2
     assert env.repos.prices.get("sv03.5-199").psa_cents[10] > 0
-    assert env.cognito.users_created == {"ash@example.com", "misty@example.com", "admin@example.com"}
+    assert env.cognito.users_created == {"frank@example.com", "bob@example.com", "admin@example.com"}
     assert env.cognito.groups["admin@example.com"] == "admin"
-    misty = env.repos.inventory.list("sub-misty")
-    assert misty and all(i.front_key is None for i in misty)
-    assert env.repos.inventory.list("sub-ash") == []
+    bob = env.repos.inventory.list("sub-bob")
+    assert bob and all(i.front_key is None for i in bob)
+    assert env.repos.inventory.list("sub-frank") == []
     assert counts["cards"] == 2 and counts["users"] == 3
 
 
@@ -51,5 +51,5 @@ def test_cognito_seeder_creates_and_reuses_users(aws):
 
 
 def test_demo_users():
-    assert DEMO_USERS == [("ash@example.com", "collector"), ("misty@example.com", "collector"),
+    assert DEMO_USERS == [("frank@example.com", "collector"), ("bob@example.com", "collector"),
                           ("admin@example.com", "admin")]

@@ -5,3 +5,15 @@ def test_collection_shows_total(client, seeded):
 
 def test_collection_empty(client):
     assert "No cards yet" in client.get("/").text
+
+
+def test_photo_links_last_an_hour(client, deps):
+    from urllib.parse import parse_qs, urlparse
+
+    from pokemanager.web.routes_collection import photo_url
+    q = parse_qs(urlparse(photo_url(deps, "photos/ash/u1/front.jpg")).query)
+    if "X-Amz-Expires" in q:
+        assert q["X-Amz-Expires"] == ["3600"]
+    else:
+        import time
+        assert int(q["Expires"][0]) - time.time() > 3000

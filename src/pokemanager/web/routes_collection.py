@@ -5,7 +5,7 @@ from pokemanager.models import User
 from pokemanager.web.auth import current_user
 
 router = APIRouter()
-PHOTO_URL_TTL = 300
+PHOTO_URL_TTL = 3600
 
 
 def photo_url(deps, key: str | None, fallback: str | None = None) -> str | None:

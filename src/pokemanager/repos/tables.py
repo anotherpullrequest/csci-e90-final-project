@@ -5,7 +5,8 @@ from dataclasses import asdict
 from decimal import Decimal
 from types import SimpleNamespace
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
+from botocore.exceptions import ClientError
 
 from pokemanager.models import (CardPrices, CatalogCard, GradeEstimate, GradingResult, IdentifyResult,
                                 InventoryItem, SubScore, Upload)
@@ -124,9 +125,10 @@ class PricesRepo(_Repo):
 
 class UploadsRepo(_Repo):
     def create(self, user_sub: str, upload_id: str) -> Upload:
-        u = Upload(user_sub, upload_id, "uploaded", None, None, [], None)
+        now = int(time.time())
+        u = Upload(user_sub, upload_id, "uploaded", None, None, [], None, now)
         self.table.put_item(Item={"user_sub": user_sub, "upload_id": upload_id, "status": "uploaded",
-                                  "alternative_ids": [], "created_at": int(time.time())})
+                                  "alternative_ids": [], "created_at": now})
         return u
 
     def get(self, user_sub: str, upload_id: str) -> Upload | None:
@@ -136,13 +138,24 @@ class UploadsRepo(_Repo):
         d = from_ddb(item)
         ident = IdentifyResult(**d["identify"]) if d.get("identify") else None
         return Upload(d["user_sub"], d["upload_id"], d["status"], ident, d.get("best_card_id"),
-                      list(d.get("alternative_ids", [])), d.get("error"))
+                      list(d.get("alternative_ids", [])), d.get("error"), d.get("created_at"))
 
-    def set_status(self, user_sub: str, upload_id: str, status: str, error: str | None = None) -> None:
-        self.table.update_item(Key={"user_sub": user_sub, "upload_id": upload_id},
-                               UpdateExpression="SET #s = :s, #e = :e",
-                               ExpressionAttributeNames={"#s": "status", "#e": "error"},
-                               ExpressionAttributeValues={":s": status, ":e": error})
+    def set_status(self, user_sub: str, upload_id: str, status: str, error: str | None = None,
+                   unless: tuple[str, ...] = ()) -> bool:
+        """Set the status. With `unless`, do nothing (return False) if the current status is one of those."""
+        kwargs = {}
+        if unless:
+            kwargs["ConditionExpression"] = Attr("status").exists() & ~Attr("status").is_in(list(unless))
+        try:
+            self.table.update_item(Key={"user_sub": user_sub, "upload_id": upload_id},
+                                   UpdateExpression="SET #s = :s, #e = :e",
+                                   ExpressionAttributeNames={"#s": "status", "#e": "error"},
+                                   ExpressionAttributeValues={":s": status, ":e": error}, **kwargs)
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
 
     def save_identify(self, user_sub: str, upload_id: str, ident: IdentifyResult, best_card_id: str | None,
                       alternative_ids: list[str]) -> None:

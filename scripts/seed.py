@@ -16,7 +16,7 @@ from pokemanager.catalog.tcgdex import fetch_set  # noqa: E402
 from pokemanager.models import CardPrices, InventoryItem  # noqa: E402
 
 SEED_DIR = ROOT / "data" / "seed"
-DEMO_USERS = [("ash@example.com", "collector"), ("misty@example.com", "collector"), ("admin@example.com", "admin")]
+DEMO_USERS = [("frank@example.com", "collector"), ("bob@example.com", "collector"), ("admin@example.com", "admin")]
 
 
 class CognitoSeeder:

@@ -1,0 +1,16 @@
+REQUIRED_ENV = {
+    "REGION": "us-east-1",
+    "BEDROCK_MODEL_ID": "us.anthropic.claude-sonnet-4-6",
+    "PHOTOS_BUCKET": "photos",
+    "TABLE_CATALOG": "catalog",
+    "TABLE_PRICES": "prices",
+    "TABLE_UPLOADS": "uploads",
+    "TABLE_INVENTORY": "inventory",
+    "TABLE_GRADING": "grading",
+    "TABLE_SESSIONS": "sessions",
+    "COGNITO_DOMAIN": "pokemanager-123.auth.us-east-1.amazoncognito.com",
+    "COGNITO_CLIENT_ID": "client",
+    "COGNITO_USER_POOL_ID": "us-east-1_abc",
+    "BASE_URL": "https://example.cloudfront.net",
+    "SESSION_SECRET": "x" * 48,
+}

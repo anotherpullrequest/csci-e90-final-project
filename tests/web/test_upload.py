@@ -79,3 +79,21 @@ def test_catalog_search_partial(client):
 
 def test_add_page(client):
     assert 'id="upload-form"' in client.get("/add").text
+
+
+def test_stale_processing_upload_becomes_failed(client, deps, monkeypatch):
+    from pokemanager.repos import tables
+    from pokemanager.web import routes_upload
+    now = 1_800_000_000
+    monkeypatch.setattr(tables.time, "time", lambda: now)
+    deps.repos.uploads.create("ash", "s1")
+    monkeypatch.setattr(routes_upload.time, "time", lambda: now + 361)
+    t = client.get("/uploads/s1/status").text
+    assert "every 2s" not in t and "took too long" in t
+    assert deps.repos.uploads.get("ash", "s1").status == "failed"
+
+
+def test_failed_upload_offers_catalog_search(client, deps):
+    deps.repos.uploads.create("ash", "f2")
+    deps.repos.uploads.set_status("ash", "f2", "failed", error="VisionError: x")
+    assert 'hx-get="/catalog/search"' in client.get("/uploads/f2/status").text

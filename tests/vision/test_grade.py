@@ -33,3 +33,13 @@ def test_grade_all_zero_probabilities_raises():
 def test_grade_missing_tool_use_raises():
     with pytest.raises(VisionError):
         grade_card(b"f", b"b", "guide", FakeBedrock({"record_grade": None}), "m")
+
+
+def test_grade_accepts_json_string_probabilities():
+    fake = FakeBedrock({"record_grade": grade_reply('{"9": 1, "8": 1}')})
+    assert grade_card(b"f", b"b", "guide", fake, "m").grade_probabilities == {9: 0.5, 8: 0.5}
+
+
+def test_grade_non_object_probabilities_raises_vision_error():
+    with pytest.raises(VisionError):
+        grade_card(b"f", b"b", "guide", FakeBedrock({"record_grade": grade_reply([0.5, 0.5])}), "m")

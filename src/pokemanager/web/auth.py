@@ -1,9 +1,10 @@
 """Cognito hosted UI sign-in (authorization code + PKCE, no client secret) and server-side sessions."""
 from urllib.parse import urlencode
 
+from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from pokemanager.config import Settings
 from pokemanager.models import User
@@ -38,7 +39,10 @@ async def login(request: Request):
 
 @router.get("/auth/callback")
 async def callback(request: Request):
-    token = await request.app.state.oauth.cognito.authorize_access_token(request)
+    try:
+        token = await request.app.state.oauth.cognito.authorize_access_token(request)
+    except OAuthError:
+        return HTMLResponse('<p>Sign-in didn\'t complete. <a href="/login">Try again</a></p>', status_code=400)
     claims = token.get("userinfo") or {}
     if not claims.get("sub"):
         raise HTTPException(400, "sign-in failed")

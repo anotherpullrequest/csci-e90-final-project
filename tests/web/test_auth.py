@@ -39,3 +39,14 @@ def test_logout_deletes_session(app, deps):
     r = c.get("/logout", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("https://auth.example.com/logout?client_id=client")
     assert deps.repos.sessions.get(sid) is None
+
+
+def test_callback_error_shows_retry_not_500(app):
+    from authlib.integrations.base_client.errors import OAuthError
+
+    async def boom(request):
+        raise OAuthError(error="access_denied")
+
+    app.state.oauth.cognito.authorize_access_token = boom
+    r = TestClient(app, base_url="https://testserver").get("/auth/callback?error=access_denied", follow_redirects=False)
+    assert r.status_code == 400 and "/login" in r.text
