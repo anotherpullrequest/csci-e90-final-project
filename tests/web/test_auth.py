@@ -1,0 +1,41 @@
+from fastapi.testclient import TestClient
+
+
+def test_unauthenticated_redirects_to_login(client_no_auth):
+    r = client_no_auth.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_healthz_needs_no_auth(client_no_auth):
+    assert client_no_auth.get("/healthz").status_code == 200
+
+
+def test_session_cookie_authenticates(app, deps):
+    sid = deps.repos.sessions.create({"sub": "ash", "email": "ash@example.com", "role": "collector"})
+    c = TestClient(app, base_url="https://testserver", cookies={"pm_sid": sid})
+    r = c.get("/", follow_redirects=False)
+    assert r.status_code == 200 and "ash@example.com" in r.text
+
+
+def test_callback_creates_session_and_cookie(app, deps):
+    async def fake_token(request):
+        return {"access_token": "at", "id_token": "it", "refresh_token": "rt", "expires_at": 2_000_000_000,
+                "userinfo": {"sub": "ash", "email": "ash@example.com", "role": "admin"}}
+
+    app.state.oauth.cognito.authorize_access_token = fake_token
+    c = TestClient(app, base_url="https://testserver")
+    r = c.get("/auth/callback?code=x&state=y", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    cookie = r.headers["set-cookie"]
+    assert "pm_sid=" in cookie and "HttpOnly" in cookie and "Secure" in cookie and "samesite=lax" in cookie.lower()
+    sid = r.cookies["pm_sid"]
+    data = deps.repos.sessions.get(sid)
+    assert data["sub"] == "ash" and data["role"] == "admin" and data["access_token"] == "at"
+
+
+def test_logout_deletes_session(app, deps):
+    sid = deps.repos.sessions.create({"sub": "ash", "email": "ash@example.com", "role": "collector"})
+    c = TestClient(app, base_url="https://testserver", cookies={"pm_sid": sid})
+    r = c.get("/logout", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("https://auth.example.com/logout?client_id=client")
+    assert deps.repos.sessions.get(sid) is None

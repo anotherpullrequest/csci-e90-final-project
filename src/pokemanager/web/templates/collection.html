@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Collection · PokeManager{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between">
+  <h1>My collection</h1>
+  <div><span class="muted">Total raw value</span> <strong>{{ total_cents | money }}</strong></div>
+</div>
+{% if rows %}
+<div class="grid">
+  {% for r in rows %}
+  <a class="tile" href="/cards/{{ r.item.item_id }}">
+    {% if r.image %}<img src="{{ r.image }}" alt="{{ r.card.name if r.card else r.item.card_id }}" loading="lazy">{% endif %}
+    <div class="name">{{ r.card.name if r.card else r.item.card_id }}</div>
+    <div class="muted">{{ r.card.set_name if r.card else "" }}{% if r.card %} · #{{ r.card.local_id }}{% endif %}</div>
+    <div>{{ r.raw_cents | money }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">No cards yet. <a href="/add">Add your first card</a> from a photo.</div>
+{% endif %}
+{% endblock %}

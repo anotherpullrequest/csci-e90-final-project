@@ -1,0 +1,50 @@
+"""FastAPI app factory. `asgi` is built lazily so importing this module needs no env vars."""
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from pokemanager.config import Settings
+
+TEMPLATES_DIR = Path(__file__).parent / "templates"
+
+
+def money(cents: int | None) -> str:
+    if cents is None:
+        return "—"
+    sign = "-" if cents < 0 else ""
+    return f"{sign}${abs(cents) / 100:,.2f}"
+
+
+def create_app(settings: Settings, deps) -> FastAPI:
+    from pokemanager.web import auth, routes_collection, routes_upload
+
+    app = FastAPI(title="PokeManager", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings, app.state.deps = settings, deps
+    templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+    templates.env.filters["money"] = money
+    app.state.templates = templates
+    # Starlette's session cookie only carries the OIDC state/PKCE verifier during login.
+    app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, session_cookie="pm_oidc",
+                       same_site="lax", https_only=settings.base_url.startswith("https://"), max_age=600)
+    app.state.oauth = auth.build_oauth(settings)
+    app.include_router(auth.router)
+    app.include_router(routes_collection.router)
+    app.include_router(routes_upload.router)
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz():
+        return {"ok": True}
+
+    return app
+
+
+def __getattr__(name: str):
+    if name == "asgi":
+        from pokemanager.pipeline.steps import Deps
+
+        global asgi
+        asgi = create_app(Settings.from_env(), Deps.from_env())
+        return asgi
+    raise AttributeError(name)

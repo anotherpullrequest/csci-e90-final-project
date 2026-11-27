@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PokeManager{% endblock %}</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <style>
+    :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#5d6678; --line:#e3e6ee; --accent:#d62e2e; --good:#1f8a4c; --bad:#b3261e; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--card); border-bottom:1px solid var(--line); }
+    nav { max-width:1040px; margin:0 auto; padding:12px 16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+    nav .brand { font-weight:700; color:var(--accent); text-decoration:none; margin-right:auto; }
+    nav a { color:var(--ink); text-decoration:none; }
+    nav .who { color:var(--muted); font-size:13px; }
+    main { max-width:1040px; margin:0 auto; padding:24px 16px; }
+    h1 { font-size:22px; margin:0 0 16px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px; }
+    .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; text-decoration:none; color:inherit; }
+    .tile img { width:100%; aspect-ratio:600/825; object-fit:cover; border-radius:6px; background:var(--line); }
+    .tile .name { font-weight:600; margin-top:6px; }
+    .muted { color:var(--muted); font-size:13px; }
+    .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .btn { display:inline-block; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; text-decoration:none; }
+    .btn.secondary { background:var(--card); color:var(--ink); border:1px solid var(--line); }
+    .btn[disabled] { opacity:.5; cursor:not-allowed; }
+    table { border-collapse:collapse; width:100%; }
+    td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+    td.num { text-align:right; font-variant-numeric:tabular-nums; }
+    .good { color:var(--good); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+    .spinner { width:18px; height:18px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; display:inline-block; animation:spin 1s linear infinite; vertical-align:middle; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    input[type=text], input[type=search] { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  </style>
+</head>
+<body>
+<header><nav>
+  <a class="brand" href="/">PokeManager</a>
+  {% if user %}<a href="/">Collection</a><a href="/add">Add card</a>
+  <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>{% endif %}
+</nav></header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

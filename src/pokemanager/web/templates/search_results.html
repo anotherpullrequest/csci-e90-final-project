@@ -1,0 +1,10 @@
+{% if cards %}
+<div class="row" style="margin-top:8px">
+  {% for c in cards %}
+  <form method="post" action="/uploads/{{ upload_id }}/confirm">
+    <input type="hidden" name="card_id" value="{{ c.card_id }}">
+    <button class="btn secondary" type="submit">{{ c.name }} · {{ c.set_name }} #{{ c.local_id }}</button>
+  </form>
+  {% endfor %}
+</div>
+{% elif q %}<p class="muted">No cards match “{{ q }}”.</p>{% endif %}

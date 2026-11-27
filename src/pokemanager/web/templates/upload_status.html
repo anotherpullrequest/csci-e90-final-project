@@ -1,0 +1,41 @@
+{% if processing %}
+<div class="panel" hx-get="/uploads/{{ upload.upload_id }}/status" hx-trigger="every 2s" hx-swap="outerHTML">
+  <span class="spinner"></span>
+  {% if upload.status == "grading" %}Identified — estimating the grade…{% else %}Identifying your card…{% endif %}
+</div>
+{% elif upload.status == "failed" %}
+<div class="panel">
+  <p class="bad">We couldn't process these photos.</p>
+  <p class="muted">{{ upload.error }}</p>
+  <a class="btn" href="/add">Try again</a>
+</div>
+{% elif upload.status == "confirmed" %}
+<div class="panel">Added. <a href="/cards/{{ upload.upload_id }}">Open the card</a>.</div>
+{% else %}
+<div class="panel">
+  {% if best %}
+  <p><strong>Looks like: {{ best.name }} · {{ best.set_name }} · {{ upload.identify.collector_number if upload.identify else best.local_id }}</strong></p>
+  <form method="post" action="/uploads/{{ upload.upload_id }}/confirm">
+    <input type="hidden" name="card_id" value="{{ best.card_id }}">
+    <button class="btn" type="submit">Confirm</button>
+  </form>
+  {% else %}
+  <p>We couldn't match this card to the catalog{% if upload.identify %} (read as “{{ upload.identify.name }}” {{ upload.identify.collector_number }}){% endif %}. Pick it yourself:</p>
+  {% endif %}
+  {% if alternatives %}
+  <p class="muted">{% if best %}Not right? Other matches:{% else %}Closest matches:{% endif %}</p>
+  <div class="row">
+    {% for c in alternatives %}
+    <form method="post" action="/uploads/{{ upload.upload_id }}/confirm">
+      <input type="hidden" name="card_id" value="{{ c.card_id }}">
+      <button class="btn secondary" type="submit">{{ c.name }} · {{ c.set_name }} #{{ c.local_id }} <span class="muted">({{ c.card_id }})</span></button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <p class="muted" style="margin-top:12px">Search the catalog</p>
+  <input type="search" name="q" placeholder="Card name" hx-get="/catalog/search" hx-vals='{"upload_id": "{{ upload.upload_id }}"}'
+         hx-trigger="input changed delay:300ms" hx-target="#search-results">
+  <div id="search-results"></div>
+</div>
+{% endif %}
