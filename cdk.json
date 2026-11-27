@@ -1,0 +1,5 @@
+{
+  "app": ".venv/bin/python infra/app.py",
+  "watch": {"include": ["infra/**", "src/**"]},
+  "context": {}
+}
