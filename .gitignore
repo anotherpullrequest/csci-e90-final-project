@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pem
+.superpowers/
+spikes/agentcore/state.json
+spikes/agentcore/build/
+spikes/agentcore/agent.zip
+spikes/vision/samples/
+cdk.out/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

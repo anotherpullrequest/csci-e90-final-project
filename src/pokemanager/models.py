@@ -1,0 +1,97 @@
+"""Dataclasses shared by the pipeline, repos and web app. Money is integer cents."""
+from dataclasses import dataclass, field
+from typing import Literal
+
+
+@dataclass(frozen=True)
+class CatalogCard:
+    card_id: str
+    name: str
+    set_id: str
+    set_name: str
+    local_id: str
+    set_card_count: int
+    image_url: str | None
+
+
+@dataclass(frozen=True)
+class IdentifyResult:
+    name: str
+    set_name: str
+    collector_number: str
+    variant: str
+    confidence: float
+
+
+@dataclass(frozen=True)
+class MatchResult:
+    best: CatalogCard | None
+    alternatives: list[CatalogCard] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class SubScore:
+    score: float  # 1–10
+    note: str
+
+
+@dataclass(frozen=True)
+class GradeEstimate:
+    centering_lr: str
+    centering_tb: str
+    centering: SubScore
+    corners: SubScore
+    edges: SubScore
+    surface: SubScore
+    grade_probabilities: dict[int, float]
+    grade_low: int
+    grade_high: int
+    confidence: float
+
+
+@dataclass(frozen=True)
+class CardPrices:
+    card_id: str
+    raw_cents: int
+    psa_cents: dict[int, int]
+
+
+@dataclass(frozen=True)
+class GradingResult:
+    expected_graded_cents: int
+    raw_cents: int
+    fee_cents: int
+    shipping_cents: int
+    est_gain_cents: int
+    worth_it: bool
+
+
+UploadStatus = Literal["uploaded", "identifying", "grading", "ready", "failed", "confirmed"]
+
+
+@dataclass(frozen=True)
+class Upload:
+    user_sub: str
+    upload_id: str
+    status: UploadStatus
+    identify: IdentifyResult | None
+    best_card_id: str | None
+    alternative_ids: list[str]
+    error: str | None
+
+
+@dataclass(frozen=True)
+class InventoryItem:
+    user_sub: str
+    item_id: str
+    card_id: str
+    front_key: str | None
+    back_key: str | None
+    added_at: str
+
+
+@dataclass(frozen=True)
+class User:
+    sub: str
+    email: str
+    role: Literal["collector", "admin"]

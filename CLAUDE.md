@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+PokeManager, the CSCI E-90 final project: a Pokémon card collection manager. It shows Bedrock (Claude vision) and AgentCore (Gateway, Policy/Cedar, Runtime).
+- Design: `docs/superpowers/specs/2026-11-27-pokemanager-design.md`
+- Plans: `docs/superpowers/plans/`
+- Spike findings: `docs/superpowers/spikes/2026-11-findings.md`
+
+Layout:
+- `src/pokemanager/`: domain logic, repos, pipeline and the FastAPI web app.
+- `infra/`: AWS CDK (Python).
+- `scripts/`: seed scripts.
+- `spikes/`: throwaway code, never imported by `src/`.
+
+## Commands
+
+```sh
+uv venv .venv --python 3.12 && uv pip install -e ".[dev,infra]"   # setup
+.venv/bin/python -m pytest -q                                    # tests
+.venv/bin/ruff check src tests infra                             # lint
+set -a; source .env; set +a
+cdk synth -c budget_email=<email>                                # synth
+cdk deploy --all -c budget_email=<email>                         # deploy (see docs/runbook.md)
+```
+
+## AWS credentials
+
+- `.env` holds long-lived IAM user access keys (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`) for IAM user `apacheco` in account `970290366838`. The file is gitignored and must stay that way.
+- The AWS MCP server signs requests with its own credentials, not this repo's keys. To act as the repo's identity, load `.env` into the shell first:
+
+  ```sh
+  set -a; source .env; set +a
+  aws sts get-caller-identity   # verify the identity
+  ```
+
+- Never print secret values from `.env`. Mask them when inspecting the file.
+
+## Git
+
+- The local branch is `master`. PRs target `main`.
