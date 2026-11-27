@@ -61,3 +61,11 @@ class FakeKB:
     def retrieve(self, **req):
         self.calls.append(req)
         return {"retrievalResults": [{"content": {"text": t}} for t in self.texts]}
+
+
+def estimate(probs):
+    from pokemanager.models import GradeEstimate, SubScore
+    from pokemanager.vision.grade import grade_range
+    s = SubScore(9.0, "ok")
+    low, high = grade_range(probs)
+    return GradeEstimate("55/45", "60/40", s, s, s, s, dict(probs), low, high, 0.7)
