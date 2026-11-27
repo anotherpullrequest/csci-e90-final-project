@@ -11,3 +11,4 @@ cdk.out/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+.demo-password
