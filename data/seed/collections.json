@@ -1,0 +1,6 @@
+{
+  "misty@example.com": [
+    {"item_id": "seed-misty-1", "card_id": "sv03.5-199", "added_at": "2026-11-01T12:00:00Z"},
+    {"item_id": "seed-misty-2", "card_id": "sv03.5-025", "added_at": "2026-11-02T12:00:00Z"}
+  ]
+}

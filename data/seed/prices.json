@@ -1,0 +1,8 @@
+{
+  "_comment": "Placeholder prices in cents. Replace with real values for the author's demo cards.",
+  "sv03.5-199": {"_placeholder": true, "raw_cents": 10000, "psa_cents": {"10": 60000, "9": 30000, "8": 15000}},
+  "sv03.5-006": {"_placeholder": true, "raw_cents": 2500, "psa_cents": {"10": 12000, "9": 5000, "8": 3000}},
+  "sv03.5-025": {"_placeholder": true, "raw_cents": 300, "psa_cents": {"10": 4000, "9": 2000, "8": 1200}},
+  "sv03.5-151": {"_placeholder": true, "raw_cents": 4500, "psa_cents": {"10": 25000, "9": 9000, "8": 5500}},
+  "sv03.5-166": {"_placeholder": true, "raw_cents": 3000, "psa_cents": {"10": 14000, "9": 6000, "8": 3500}}
+}
