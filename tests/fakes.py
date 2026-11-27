@@ -39,3 +39,25 @@ def jpeg_bytes(width=600, height=825, exif_orientation=None, fmt="JPEG"):
 
 CHARIZARD = {"name": "Charizard ex", "set_name": "151", "collector_number": "199/165", "variant": "full art",
              "confidence": 0.92}
+
+
+def grade_reply(probs):
+    return {
+        "centering_lr": "55/45", "centering_tb": "60/40",
+        "centering": {"score": 8.5, "note": "slightly left"},
+        "corners": {"score": 9, "note": "sharp"},
+        "edges": {"score": 9, "note": "clean"},
+        "surface": {"score": 8, "note": "light print line"},
+        "grade_probabilities": probs,
+        "confidence": 0.7,
+    }
+
+
+class FakeKB:
+    def __init__(self, texts):
+        self.texts = texts
+        self.calls = []
+
+    def retrieve(self, **req):
+        self.calls.append(req)
+        return {"retrievalResults": [{"content": {"text": t}} for t in self.texts]}
