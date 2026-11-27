@@ -1,0 +1,41 @@
+"""Test doubles shared across test modules."""
+import io
+
+from PIL import Image
+
+
+class FakeBedrock:
+    """Fake bedrock-runtime client. `replies` maps tool name -> tool input dict (or None for a text-only reply)."""
+
+    def __init__(self, replies):
+        self.replies = replies
+        self.requests = []
+
+    @property
+    def last_request(self):
+        return self.requests[-1]
+
+    def converse(self, **req):
+        self.requests.append(req)
+        tool = req["toolConfig"]["toolChoice"]["tool"]["name"]
+        reply = self.replies.get(tool)
+        content = [{"text": "I cannot help with that."}] if reply is None else [
+            {"toolUse": {"toolUseId": "t1", "name": tool, "input": reply}}]
+        return {"output": {"message": {"role": "assistant", "content": content}},
+                "usage": {"inputTokens": 1, "outputTokens": 1}}
+
+
+def jpeg_bytes(width=600, height=825, exif_orientation=None, fmt="JPEG"):
+    img = Image.new("RGB", (width, height), (200, 30, 30))
+    buf = io.BytesIO()
+    kwargs = {}
+    if exif_orientation:
+        exif = Image.Exif()
+        exif[0x0112] = exif_orientation
+        kwargs["exif"] = exif
+    img.save(buf, fmt, **kwargs)
+    return buf.getvalue()
+
+
+CHARIZARD = {"name": "Charizard ex", "set_name": "151", "collector_number": "199/165", "variant": "full art",
+             "confidence": 0.92}
