@@ -35,6 +35,7 @@ The author also asked for about **100 cards in Frank's collection**, so the port
 - **A chart that breaks the page** when price data is missing. Show "No price history yet" instead.
 
 ## 3. Constraints
+- **This is a demo site for the course, not a real product.** Generated sample data is fine as long as it's labeled. There are no real money, real users or SLAs, and nothing gets hardened beyond what the demo and the course need.
 - Plan 1's constraints still apply:
   - integer cents;
   - CDK only;
@@ -167,6 +168,14 @@ Collection page
 - `PipelineStack` adds the refresh Lambda and the Scheduler schedule.
 - The web task role gets read access to `price_history`.
 
+### 5.10 Look and feel (inspiration)
+The author pointed at tcgcollector.com and pkmn.gg. tcgcollector.com refuses automated fetches, so only pkmn.gg was checked (set and card pages, logged out). Its price charts load client-side and weren't visible. Patterns worth borrowing, as small touches within this plan:
+- **Set progress on the collection page:** "**37 / 207 collected · 18%**" for the 151 set, with a thin progress bar. It's cheap to compute from the catalog and inventory, and it reads well in a demo.
+- **Card tiles:** the image, the name, the "**#199**" collector number, and the current value. Tiles stay as they are today, plus the number.
+- **Card page:** a "Variant" line, showing which TCGplayer price variant the chart uses (holofoil, normal or reverse holo).
+
+Not borrowed for now: grid, table and binder view toggles; private notes; quantities.
+
 ## 6. Tests (the builder writes these; listed so nothing is missed)
 - **Series math:**
   - carry-forward;
@@ -188,7 +197,11 @@ Collection page
 - **Endpoints:** shape, 400 on a bad range, 404 on another user's item, an empty collection.
 - **CDK:** Scheduler schedule with the cron expression; refresh Lambda IAM limited to the three tables; web role can read `price_history`.
 
-## 7. Left to the builder
+## 7. Later (not this plan)
+- **An "About this project" tab:** the project proposal, the architecture, website references (TCGdex, TCGplayer data via TCGdex, pkmn.gg, tcgcollector.com), and how Claude was used. The author will add it later. The nav should have room for one more tab.
+
+## 8. Left to the builder
 - The random-walk volatility and drift.
 - Chart styling details and the exact Chart.js version (pinned, from an allowed CDN).
 - Downsampling, if a range ever exceeds about 800 points (not needed now).
+- Test for the set progress line: counts distinct catalog cards owned per set (duplicates count once).
