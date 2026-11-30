@@ -42,3 +42,17 @@ def test_web_reads_ssm_and_has_admin_flow(templates):
     web = json.dumps(templates.web.to_json())
     assert "PM_SSM_PREFIX" in web and "ssm:GetParameter" in web and "cognito-idp:ListUsers" in web
     assert "ALLOW_ADMIN_USER_PASSWORD_AUTH" in web
+
+
+def test_trusted_fields_declared_in_tool_schemas(templates):
+    """Cedar only sees schema-declared arguments, so every trusted fact must be in the tool's schema."""
+    from pokemanager.gateway.facts import TRUSTED
+    targets = templates.agent.find_resources("AWS::BedrockAgentCore::GatewayTarget")
+    tools = {t["Name"]: t for tgt in targets.values()
+             for t in tgt["Properties"]["TargetConfiguration"]["Mcp"]["Lambda"]["ToolSchema"]["InlinePayload"]}
+    for tool, fields in TRUSTED.items():
+        props = tools[tool]["InputSchema"]["Properties"]
+        for f in (*fields, "user_sub", "user_role"):
+            assert f in props, (tool, f)
+    assert tools["buy_listing"]["InputSchema"]["Properties"]["seller_verified"]["Type"] == "boolean"
+    assert "user_sub" in tools["get_inventory"]["InputSchema"]["Properties"]

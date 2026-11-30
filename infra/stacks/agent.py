@@ -14,6 +14,7 @@ from aws_cdk.aws_ecr_assets import Platform
 from constructs import Construct
 
 from infra.stacks.assets import ASSET_EXCLUDES
+from pokemanager.gateway.facts import TRUSTED
 from pokemanager.gateway.rules import TOOLS, cedar_policies
 
 ROOT = str(Path(__file__).resolve().parents[2])
@@ -21,7 +22,7 @@ SSM_PREFIX = "/pokemanager"
 SESSION_HEADER = "X-Amzn-Bedrock-AgentCore-Runtime-Custom-X-Pm-Session"
 T = ac.SchemaDefinitionType
 
-# Agent-visible inputs only; trusted facts are added by the interceptor and never advertised.
+# What the agent is asked to send. Trusted facts are added to each schema by _with_facts.
 TOOL_SPECS = {
     "get_inventory": ("List the user's cards with values and the collection total.",
                       {"query": (T.STRING, "Filter by card name"), "set_id": (T.STRING, "Filter by set id")}, []),
@@ -45,6 +46,20 @@ TOOL_SPECS = {
                       "reason": (T.STRING, "changed_mind | shipping_damage | unexpected_damage | wrong_item | defective")},
                      ["order_id", "item_id", "reason"]),
 }
+
+
+# Cedar only evaluates schema-declared arguments, so the trusted facts are declared too. The interceptor replaces any
+# value the agent sends for them.
+SET_BY_SYSTEM = "Set by PokeManager; any value you send is replaced. Leave it out."
+FACT_TYPES = {"user_sub": T.STRING, "user_role": T.STRING, "card_owner": T.STRING, "order_owner": T.STRING,
+              "seller_verified": T.BOOLEAN, "user_confirmed": T.BOOLEAN, "is_graded": T.BOOLEAN,
+              "is_opened": T.BOOLEAN, "has_grading_check": T.BOOLEAN}
+
+
+def _with_facts(tool: str, props: dict) -> dict:
+    facts = {f: (FACT_TYPES.get(f, T.INTEGER), SET_BY_SYSTEM)
+             for f in ("user_sub", "user_role", *TRUSTED.get(tool, ()))}
+    return {**props, **facts}
 
 
 def _schema(props: dict, required: list) -> ac.SchemaDefinition:
@@ -103,7 +118,7 @@ class AgentStack(cdk.Stack):
                     actions=["bedrock:Retrieve"],
                     resources=[f"arn:aws:bedrock:{self.region}:{self.account}:knowledge-base/{kb_id}"]))
             defs = [ac.ToolDefinition(name=tool, description=TOOL_SPECS[tool][0],
-                                      input_schema=_schema(TOOL_SPECS[tool][1], TOOL_SPECS[tool][2]))
+                                      input_schema=_schema(_with_facts(tool, TOOL_SPECS[tool][1]), TOOL_SPECS[tool][2]))
                     for tool, tgt in TOOLS.items() if tgt == target]
             gateway.add_lambda_target(f"{target}Target", gateway_target_name=target, lambda_function=f,
                                       tool_schema=ac.ToolSchema.from_inline(defs))
