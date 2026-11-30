@@ -24,6 +24,7 @@ TABLES = ("catalog", "prices", "uploads", "inventory", "grading", "sessions", "p
 FRANK = "frank@example.com"
 FRANK_COUNT, FRANK_TOP, FRANK_SPREAD_DAYS = 500, 25, 700
 FRANK_FEATURED_SET, FRANK_FEATURED, FRANK_FEATURED_TOP = "30th", 50, 10  # "add some 30th Celebration cards"
+FRANK_MIN_PRICED_SHARE = 0.5  # don't pick from a partial price run (TCGdex 503s); the next seed run picks
 DEMO_USERS = [("frank@example.com", "collector"), ("bob@example.com", "collector"), ("admin@example.com", "admin")]
 
 
@@ -95,6 +96,8 @@ def seed_frank(repos, frank_sub: str, today: date) -> int:
     histories = repos.price_history.get_many(list(cards))
     priced = sorted(((h.points[day], cid) for cid, h in histories.items() if day in h.points),
                     key=lambda p: (-p[0], p[1]))
+    if len(priced) < FRANK_MIN_PRICED_SHARE * len(cards):
+        return 0
     rng = random.Random("frank")
     picks = [cid for _, cid in priced[:FRANK_TOP]]
     chosen = set(picks)

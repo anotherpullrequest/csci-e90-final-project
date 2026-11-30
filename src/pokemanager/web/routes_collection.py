@@ -17,6 +17,11 @@ def photo_url(deps, key: str | None, fallback: str | None = None) -> str | None:
                                           ExpiresIn=PHOTO_URL_TTL)
 
 
+def tile_image(url: str | None) -> str | None:
+    """Grid tiles use TCGdex's small WebP (~20 KB) instead of the full-size PNG (~400 KB); the card page keeps high."""
+    return url[: -len("/high.png")] + "/low.webp" if url and url.endswith("/high.png") else url
+
+
 @router.get("/")
 def collection(request: Request, user: User | None = Depends(optional_user),
                filter_: str = Query("", alias="filter"), set_: str = Query("", alias="set"), series: str = "",
@@ -37,7 +42,7 @@ def collection(request: Request, user: User | None = Depends(optional_user),
     for group in view["groups"]:
         for s in group["sets"]:
             for t in s["tiles"]:
-                fallback = t["card"].image_url if t["card"] else None
+                fallback = tile_image(t["card"].image_url) if t["card"] else None
                 t["image"] = photo_url(deps, t["item"].front_key, fallback) if t["item"] else fallback
     total = sum(p.raw_cents for i in items if (p := prices.get(i.card_id)))
     selected = (f"set:{view['selected_set']}" if view["selected_set"]

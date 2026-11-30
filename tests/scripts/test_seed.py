@@ -219,3 +219,20 @@ def test_repick_keeps_live_uploads(repos):
                                       "2026-11-29T10:00:00Z"))
     seed(["30th"], env, today=TODAY, history_days=2, series=["sv"], repick_frank=True)
     assert repos.inventory.get("sub-frank", "upl-1") is not None
+
+
+def test_frank_pick_waits_when_most_prices_failed(repos):
+    """If TCGdex priced under half the catalog today, don't lock Frank into a thin pick."""
+    env = series_env(repos, {"mult": 1.0}, sizes=(10, 10, 10))
+    real = env.http._transport.handler
+
+    def flaky(req):
+        if "/cards/" in req.url.path and not req.url.path.endswith(("-001", "-002")):
+            return httpx.Response(503)
+        return real(req)
+    env.http = httpx.Client(transport=httpx.MockTransport(flaky))
+    counts = seed(["30th"], env, today=TODAY, history_days=2, series=["sv"])
+    assert counts["frank_items"] == 0 and repos.inventory.list("sub-frank") == []
+    counts = seed(["30th"], series_env(repos, {"mult": 1.0}, sizes=(10, 10, 10)), today=TODAY, history_days=2,
+                  series=["sv"])
+    assert counts["frank_items"] == 30

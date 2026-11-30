@@ -113,7 +113,7 @@ The seed picks Frank's cards only once. To get a fresh pick, re-run the seed wit
 DEMO_PASSWORD="$(cat .demo-password)" .venv/bin/python scripts/seed.py --series sv --sets me06 --sets 30th --env-from-stack --repick-frank
 ```
 
-A full seed takes several minutes (about 4,000 cards). TCGdex sometimes returns 503s or briefly blocks bursts. If `real prices today` is far below the card count, wait a minute and run the seed again (without `--repick-frank`); it's safe to repeat.
+A full seed takes several minutes (about 4,000 cards). TCGdex sometimes returns 503s or briefly blocks bursts. If `real prices today` is far below the card count, wait a minute and run the seed again; it's safe to repeat. Frank's cards are only picked once at least half the catalog has today's price, so a partial run never locks him into a thin pick. If his pick was made and you still want a fresh one, add `--repick-frank`.
 
 ## Tear down
 

@@ -17,3 +17,9 @@ def test_no_hard_coded_colors_outside_tokens(client, seeded):
     rules = re.sub(r":root[^{]*\{[^}]*\}", "", style)  # drop the token blocks
     rules = re.sub(r"@media[^{]*\{\s*", "", rules)
     assert not re.findall(r"#[0-9a-fA-F]{3,6}\b", rules.replace("#fff", ""))
+
+
+def test_dark_buttons_use_readable_text_token(client, seeded):
+    page = client.get("/").text
+    assert re.search(r'\[data-theme="dark"\]\s*\{[^}]*--on-accent:\s*#[0-9a-fA-F]{3,6}', page)
+    assert re.search(r"\.btn \{[^}]*color:var\(--on-accent\)", page)

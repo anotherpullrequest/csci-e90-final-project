@@ -9,16 +9,16 @@
   </script>
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <style>
-    :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#5d6678; --line:#e3e6ee; --accent:#d62e2e; --good:#1f8a4c; --bad:#b3261e; --missing-line:#b8bec9; --on-ink:#fff; color-scheme:light; }
-    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f1420; --card:#181e2c; --ink:#e7eaf1; --muted:#9aa3b5; --line:#2b3344; --accent:#ef5350; --good:#3fb873; --bad:#f2706a; --missing-line:#56607a; --on-ink:#0f1420; color-scheme:dark; } }
-    :root[data-theme="dark"] { --bg:#0f1420; --card:#181e2c; --ink:#e7eaf1; --muted:#9aa3b5; --line:#2b3344; --accent:#ef5350; --good:#3fb873; --bad:#f2706a; --missing-line:#56607a; --on-ink:#0f1420; color-scheme:dark; }
+    :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#5d6678; --line:#e3e6ee; --accent:#d62e2e; --good:#1f8a4c; --bad:#b3261e; --missing-line:#b8bec9; --on-ink:#fff; --on-accent:#fff; color-scheme:light; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f1420; --card:#181e2c; --ink:#e7eaf1; --muted:#9aa3b5; --line:#2b3344; --accent:#ef5350; --good:#3fb873; --bad:#f2706a; --missing-line:#56607a; --on-ink:#0f1420; --on-accent:#0f1420; color-scheme:dark; } }
+    :root[data-theme="dark"] { --bg:#0f1420; --card:#181e2c; --ink:#e7eaf1; --muted:#9aa3b5; --line:#2b3344; --accent:#ef5350; --good:#3fb873; --bad:#f2706a; --missing-line:#56607a; --on-ink:#0f1420; --on-accent:#0f1420; color-scheme:dark; }
     * { box-sizing:border-box; }
     body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
     header { background:var(--card); border-bottom:1px solid var(--line); }
     nav { max-width:1040px; margin:0 auto; padding:12px 16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
     nav .brand { font-weight:700; color:var(--accent); text-decoration:none; margin-right:auto; }
     nav a { color:var(--ink); text-decoration:none; }
-    nav a.btn { color:#fff; }
+    nav a.btn { color:var(--on-accent); }
     nav .who { color:var(--muted); font-size:13px; }
     main { max-width:1040px; margin:0 auto; padding:24px 16px; }
     h1 { font-size:22px; margin:0 0 16px; }
@@ -28,7 +28,7 @@
     .tile .name { font-weight:600; margin-top:6px; }
     .muted { color:var(--muted); font-size:13px; }
     .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
-    .btn { display:inline-block; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; text-decoration:none; }
+    .btn { display:inline-block; background:var(--accent); color:var(--on-accent); border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; text-decoration:none; }
     .btn.secondary { background:var(--card); color:var(--ink); border:1px solid var(--line); }
     .btn[disabled] { opacity:.5; cursor:not-allowed; }
     table { border-collapse:collapse; width:100%; }

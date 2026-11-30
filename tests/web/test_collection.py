@@ -5,7 +5,7 @@ import pytest
 
 def test_collection_shows_total(client, seeded):
     t = client.get("/").text
-    assert "$125.00" in t and "Charizard ex" in t and "https://img/199/high.png" in t
+    assert "$125.00" in t and "Charizard ex" in t and "https://img/199/low.webp" in t
 
 
 def test_collection_empty(client):
@@ -58,7 +58,7 @@ def test_collection_groups_and_filter_select(client, seeded, series_catalog):
 
 def test_show_missing_marks_tiles(client, seeded, series_catalog):
     t = client.get("/?set=sv03.5&missing=1").text
-    assert t.count('class="tile missing"') == 1 and "https://img/025/high.png" in t
+    assert t.count('class="tile missing"') == 1 and "https://img/025/low.webp" in t
     assert re.search(r'<input[^>]*name="missing"[^>]*checked', t)
     assert 'value="set:sv03.5" selected' in t
 
@@ -84,3 +84,8 @@ def test_series_filter_param(client, deps, seeded, series_catalog):
 def test_unknown_set_param_renders_all(client, seeded, series_catalog):
     r = client.get("/?set=bogus&series=xy&filter=set:nope")
     assert r.status_code == 200 and "/cards/i0" in r.text and "/cards/i1" in r.text
+
+
+def test_tiles_use_small_images(client, seeded, series_catalog):
+    t = client.get("/?set=sv03.5&missing=1").text
+    assert "https://img/025/low.webp" in t and "https://img/199/low.webp" in t and "high.png" not in t
