@@ -2,8 +2,16 @@ from fastapi.testclient import TestClient
 
 
 def test_unauthenticated_redirects_to_login(client_no_auth):
+    for path in ("/add", "/cards/x", "/api/portfolio"):
+        r = client_no_auth.get(path, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/login", path
+
+
+def test_home_is_public_landing_with_sign_in(client_no_auth):
     r = client_no_auth.get("/", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 200
+    assert 'href="/login"' in r.text and "Sign in" in r.text
+    assert "My collection" not in r.text and "Sign out" not in r.text
 
 
 def test_healthz_needs_no_auth(client_no_auth):

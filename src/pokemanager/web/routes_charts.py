@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from pokemanager.models import User
-from pokemanager.portfolio import card_series, portfolio_series, range_start, summarize
+from pokemanager.portfolio import card_series, portfolio_contributions, portfolio_series, range_start, summarize
 from pokemanager.web.auth import current_user
 
 router = APIRouter()
@@ -15,9 +15,9 @@ def today() -> date:
     return datetime.now(UTC).date()
 
 
-def _payload(key: str, series, sample_until: str | None, **extra) -> dict:
+def _payload(key: str, series, sample_until: str | None, contributions=None, **extra) -> dict:
     return {"range": key, "points": [{"date": d.isoformat(), "cents": c} for d, c in series],
-            "sample_until": sample_until, **summarize(series), **extra}
+            "sample_until": sample_until, **summarize(series, contributions), **extra}
 
 
 def _start(key: str, end: date, earliest: str | None) -> date:
@@ -37,7 +37,8 @@ def portfolio(request: Request, range: str = DEFAULT_RANGE, user: User = Depends
         return _payload(range, [], None)
     histories = repos.price_history.get_many({i.card_id for i in items})
     sample_until = max((h.sample_until for h in histories.values() if h.sample_until), default=None)
-    return _payload(range, portfolio_series(items, histories, start, end), sample_until)
+    return _payload(range, portfolio_series(items, histories, start, end), sample_until,
+                    portfolio_contributions(items, histories, start, end))
 
 
 @router.get("/api/items/{item_id}/history")

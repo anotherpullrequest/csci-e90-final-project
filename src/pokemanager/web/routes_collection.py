@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from pokemanager.models import User
 from pokemanager.portfolio import set_progress
-from pokemanager.web.auth import current_user
+from pokemanager.web.auth import current_user, optional_user
 
 router = APIRouter()
 PHOTO_URL_TTL = 3600
@@ -18,7 +18,10 @@ def photo_url(deps, key: str | None, fallback: str | None = None) -> str | None:
 
 
 @router.get("/")
-def collection(request: Request, user: User = Depends(current_user)):
+def collection(request: Request, user: User | None = Depends(optional_user)):
+    """Public landing page when signed out; the user's collection when signed in."""
+    if user is None:
+        return request.app.state.templates.TemplateResponse(request, "landing.html", {"user": None})
     deps = request.app.state.deps
     items = deps.repos.inventory.list(user.sub)
     cards = {c.card_id: c for c in deps.repos.catalog.all_cards()} if items else {}

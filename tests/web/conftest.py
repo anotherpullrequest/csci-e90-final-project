@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from pokemanager.models import CardPrices, CatalogCard, IdentifyResult, InventoryItem, User
 from pokemanager.pipeline.steps import Deps
 from pokemanager.web.app import create_app
-from pokemanager.web.auth import current_user
+from pokemanager.web.auth import current_user, optional_user
 from tests.fakes import estimate, test_settings
 
 
@@ -38,7 +38,9 @@ def client_no_auth(app):
 
 @pytest.fixture
 def client(app):
-    app.dependency_overrides[current_user] = lambda: User("ash", "ash@example.com", "collector")
+    ash = User("ash", "ash@example.com", "collector")
+    app.dependency_overrides[current_user] = lambda: ash
+    app.dependency_overrides[optional_user] = lambda: ash
     return TestClient(app)
 
 

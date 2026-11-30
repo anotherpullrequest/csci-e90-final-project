@@ -68,11 +68,19 @@ async def logout(request: Request):
     return resp
 
 
-def current_user(request: Request) -> User:
+def optional_user(request: Request) -> User | None:
+    """The signed-in user, or None (for public pages)."""
     data = _deps(request).repos.sessions.get(request.cookies.get(COOKIE, ""))
     if not data:
-        raise HTTPException(status_code=303, headers={"Location": "/login"})
+        return None
     return User(data["sub"], data.get("email", ""), "admin" if data.get("role") == "admin" else "collector")
+
+
+def current_user(request: Request) -> User:
+    user = optional_user(request)
+    if user is None:
+        raise HTTPException(status_code=303, headers={"Location": "/login"})
+    return user
 
 
 def require_admin(user: User = Depends(current_user)) -> User:

@@ -53,19 +53,42 @@ def portfolio_series(items: list[InventoryItem], histories: dict[str, CardHistor
     return series
 
 
+def portfolio_contributions(items: list[InventoryItem], histories: dict[str, CardHistory], start: date,
+                            end: date) -> dict[date, int]:
+    """Value each card brought in on the day it was added, for cards added after `start` and up to `end`.
+
+    Buying a card raises the collection's value but isn't a gain, so summarize() takes these out."""
+    out: dict[date, int] = {}
+    for item in items:
+        added = date.fromisoformat(item.added_at[:10])
+        if start < added <= end:
+            history = histories.get(item.card_id)
+            out[added] = out.get(added, 0) + ((_Prices(history.points).on(added) or 0) if history else 0)
+    return out
+
+
 def _pct(change: int, base: int | None) -> float | None:
     return round(change * 100 / base, 1) if base else None
 
 
-def summarize(series: list[tuple[date, int | None]]) -> dict:
-    values = [v for _, v in series if v is not None]
-    if not values:
+def summarize(series: list[tuple[date, int | None]], contributions: dict[date, int] | None = None) -> dict:
+    """Start and end are the first and last known values. Changes are market moves only: the value of cards
+    added along the way (`contributions`) is subtracted, and percentages are over what was held plus added."""
+    known = [(d, v) for d, v in series if v is not None]
+    if not known:
         return dict.fromkeys(SUMMARY_KEYS)
-    start, end = values[0], values[-1]
-    prev = values[-2] if len(values) > 1 else None
-    day_change = end - prev if prev is not None else None
-    return {"start_cents": start, "end_cents": end, "change_cents": end - start, "change_pct": _pct(end - start, start),
-            "day_change_cents": day_change, "day_change_pct": _pct(day_change, prev) if day_change is not None else None}
+    contributions = contributions or {}
+    (first_day, start), (last_day, end) = known[0], known[-1]
+    added = sum(c for d, c in contributions.items() if first_day < d <= last_day)
+    change = end - start - added
+    day_change = day_pct = None
+    if len(known) > 1:
+        prev_day, prev = known[-2]
+        added_today = sum(c for d, c in contributions.items() if prev_day < d <= last_day)
+        day_change = end - prev - added_today
+        day_pct = _pct(day_change, prev + added_today)
+    return {"start_cents": start, "end_cents": end, "change_cents": change, "change_pct": _pct(change, start + added),
+            "day_change_cents": day_change, "day_change_pct": day_pct}
 
 
 def set_progress(items: list[InventoryItem], cards: list[CatalogCard]) -> list[dict]:

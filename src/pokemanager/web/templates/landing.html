@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}PokeManager · Pokémon card collection manager{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Your Pokémon cards, priced like a portfolio</h1>
+  <p class="lead">Snap a photo of a card. PokeManager identifies it, estimates its grade, tells you whether grading
+    is worth the fee, and tracks what your whole collection is worth over time.</p>
+  <p><a class="btn hero-btn" href="/login">Sign in</a></p>
+</section>
+<div class="features">
+  <div class="panel">
+    <h2>Identify from a photo</h2>
+    <p class="muted">Upload the front and back. Claude on Amazon Bedrock reads the card and matches it to the
+      TCGdex catalog.</p>
+  </div>
+  <div class="panel">
+    <h2>Estimate the grade</h2>
+    <p class="muted">Centering, corners, edges and surface, scored against a grading guide, with a likely PSA range
+      and whether grading pays off.</p>
+  </div>
+  <div class="panel">
+    <h2>Watch the value</h2>
+    <p class="muted">Daily TCGplayer market prices turn your collection into a chart you can view by week, month,
+      year or all time.</p>
+  </div>
+</div>
+<p class="muted footnote">A demo built for Harvard Extension CSCI E-90. Demo accounts only;
+  prices before the launch date are sample data.</p>
+{% endblock %}

@@ -118,6 +118,7 @@ The author also asked for about **100 cards in Frank's collection**, so the port
   - `All` = from the earliest `added_at` in the collection, or the earliest history point for a single card, up to today;
   - every range ends **today (UTC)**, and points are daily (at most about 730).
 - **Summary:** `start_cents`, `end_cents`, `change_cents = end − start` and `change_pct` (None when start is 0), plus today vs yesterday as `day_change_cents` and `day_change_pct`.
+- **Changes are market moves only** *(amended 2026-11-30, after the live demo showed "All +574,040%")*: buying a card raises the value but isn't a gain. For each card added after the range's first day, its value on the day it was added is subtracted from `change_cents`, and `change_pct` is taken over (start value + those additions). Today's change works the same way, so a card uploaded today doesn't show as today's gain. `start_cents` and `end_cents` stay the plain series values.
 - **Header value:** the collection page's big current value is `end_cents` of the series. That is today's prices for the cards owned today, so it matches the existing "Total raw value".
 
 ### 5.6 Endpoints

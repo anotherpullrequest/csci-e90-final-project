@@ -95,3 +95,32 @@ def test_set_progress_counts_distinct_cards():
     items = [item("s-1", "2026-11-01", "a"), item("s-2", "2026-11-01", "b"), item("s-3", "2026-11-01", "c"),
              item("s-3", "2026-11-02", "d")]
     assert set_progress(items, cards) == [{"set_id": "s", "set_name": "151", "owned": 3, "total": 207, "pct": 1}]
+
+
+def test_change_excludes_cards_added_during_range():
+    from pokemanager.portfolio import portfolio_contributions
+    hist = {"A": H("A", daily("2026-10-01", 60, 100)), "B": H("B", {"2026-11-03": 50, "2026-11-04": 60})}
+    items = [item("A", "2026-11-01"), item("B", "2026-11-03")]
+    start, end = D("2026-11-01"), D("2026-11-04")
+    series = portfolio_series(items, hist, start, end)
+    contrib = portfolio_contributions(items, hist, start, end)
+    assert [v for _, v in series] == [100, 100, 150, 160] and contrib == {D("2026-11-03"): 50}
+    s = summarize(series, contrib)
+    assert s["start_cents"] == 100 and s["end_cents"] == 160
+    assert s["change_cents"] == 10 and s["change_pct"] == 6.7
+    assert s["day_change_cents"] == 10 and s["day_change_pct"] == 6.7
+
+
+def test_all_range_growth_by_buying_is_not_a_gain():
+    from pokemanager.portfolio import portfolio_contributions
+    hist = {"A": H("A", daily("2026-10-01", 60, 20)), "B": H("B", daily("2026-10-01", 60, 980))}
+    items = [item("A", "2026-11-01"), item("B", "2026-11-02")]
+    series = portfolio_series(items, hist, D("2026-11-01"), D("2026-11-02"))
+    s = summarize(series, portfolio_contributions(items, hist, D("2026-11-01"), D("2026-11-02")))
+    assert s["change_cents"] == 0 and s["change_pct"] == 0.0 and s["day_change_cents"] == 0
+
+
+def test_card_added_on_start_day_is_not_a_contribution():
+    from pokemanager.portfolio import portfolio_contributions
+    hist = {"A": H("A", daily("2026-10-01", 60, 100))}
+    assert portfolio_contributions([item("A", "2026-11-01")], hist, D("2026-11-01"), D("2026-11-03")) == {}

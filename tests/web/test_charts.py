@@ -74,3 +74,12 @@ def test_item_history_without_prices_is_empty_not_error(client, deps):
 def test_item_history_all_starts_at_first_point(client, history):
     d = client.get("/api/items/i1/history?range=All").json()
     assert d["points"][0]["date"] == history.isoformat()
+
+
+def test_portfolio_change_excludes_mid_range_purchase(client, deps, history):
+    for i in range(60):
+        deps.repos.price_history.put_point("sv03.5-006", (history + timedelta(days=i)).isoformat(), 2500)
+    deps.repos.inventory.add(InventoryItem("ash", "i2", "sv03.5-006", None, None, "2026-11-29T12:00:00Z"))
+    d = client.get("/api/portfolio?range=1W").json()
+    assert d["start_cents"] == 10052 and d["end_cents"] == 10059 + 2500
+    assert d["change_cents"] == 7 and d["day_change_cents"] == 1
