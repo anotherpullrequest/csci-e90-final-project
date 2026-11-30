@@ -1,0 +1,89 @@
+{#- Value chart. Vars: chart_id, chart_url (no ?range), chart_height (px), chart_value (initial cents, optional). -#}
+<div class="panel chart" id="{{ chart_id }}" data-url="{{ chart_url }}">
+  <div class="chart-value">{{ chart_value | money if chart_value is not none else "" }}</div>
+  <div class="chart-change muted"><span class="range-change"></span> <span class="day-change"></span></div>
+  <div class="row ranges" role="group" aria-label="Time range">
+    {% for key in ["1W", "1M", "3M", "1Y", "All"] %}
+    <button type="button" class="range{{ ' selected' if key == '1M' else '' }}" data-range="{{ key }}">{{ key }}</button>
+    {% endfor %}
+  </div>
+  <div class="chart-area" style="height:{{ chart_height }}px"><canvas aria-label="Value over time" role="img"></canvas></div>
+  <p class="muted chart-msg" hidden></p>
+  <p class="muted chart-caption" hidden></p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var root = document.getElementById({{ chart_id | tojson }});
+  var GOOD = "#1f8a4c", BAD = "#b3261e", LABELS = {"1W": "past week", "1M": "past month", "3M": "past 3 months",
+    "1Y": "past year", "All": "all time"};
+  var chart = null;
+  function money(c) { return (c < 0 ? "-" : "") + "$" + (Math.abs(c) / 100).toLocaleString("en-US",
+    {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+  function change(cents, pct, suffix) {
+    if (cents === null || cents === undefined) return "";
+    var up = cents >= 0, arrow = up ? "▲" : "▼";
+    var text = arrow + " " + money(Math.abs(cents)) + (pct === null ? "" : " (" + Math.abs(pct).toFixed(1) + "%)");
+    return '<span class="' + (up ? "good" : "bad") + '">' + text + "</span> " + suffix;
+  }
+  function dayAfter(iso) {
+    var d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1);
+    return d.toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"});
+  }
+  function message(text) {
+    if (chart) { chart.destroy(); chart = null; }
+    root.querySelector(".chart-area").hidden = true;
+    root.querySelector(".chart-caption").hidden = true;
+    var m = root.querySelector(".chart-msg"); m.textContent = text; m.hidden = false;
+  }
+  function draw(d) {
+    var pts = d.points || [];
+    if (!pts.length || pts.every(function (p) { return p.cents === null; })) { message("No price history yet"); return; }
+    root.querySelector(".chart-msg").hidden = true;
+    root.querySelector(".chart-area").hidden = false;
+    root.querySelector(".chart-value").textContent = money(d.end_cents);
+    root.querySelector(".range-change").innerHTML = change(d.change_cents, d.change_pct, LABELS[d.range] || "");
+    root.querySelector(".day-change").innerHTML = change(d.day_change_cents, d.day_change_pct, "today");
+    var color = (d.change_cents || 0) >= 0 ? GOOD : BAD, su = d.sample_until;
+    var hasSample = !!su && pts.some(function (p) { return p.date <= su && p.cents !== null; });
+    var cap = root.querySelector(".chart-caption");
+    cap.textContent = hasSample ? "Prices before " + dayAfter(su) + " are sample data." : "";
+    cap.hidden = !hasSample;
+    var labels = pts.map(function (p) { return p.date; });
+    if (chart) chart.destroy();
+    chart = new Chart(root.querySelector("canvas"), {
+      type: "line",
+      data: {labels: labels, datasets: [{
+        data: pts.map(function (p) { return p.cents === null ? null : p.cents / 100; }),
+        borderColor: color, backgroundColor: color + "1a", fill: true, borderWidth: 2, pointRadius: 0,
+        tension: 0.15, spanGaps: true,
+        segment: {
+          borderDash: function (ctx) { return su && labels[ctx.p1DataIndex] <= su ? [4, 4] : undefined; },
+          borderColor: function (ctx) { return su && labels[ctx.p1DataIndex] <= su ? color + "80" : color; }
+        }
+      }]},
+      options: {
+        maintainAspectRatio: false, animation: false, interaction: {mode: "index", intersect: false},
+        plugins: {legend: {display: false}, tooltip: {callbacks: {
+          label: function (ctx) { return money(Math.round(ctx.parsed.y * 100)); }}}},
+        scales: {x: {ticks: {maxTicksLimit: 6, autoSkip: true}, grid: {display: false}},
+                 y: {ticks: {callback: function (v) { return "$" + v.toLocaleString("en-US"); }}}}
+      }
+    });
+  }
+  function load(key) {
+    root.querySelectorAll("button.range").forEach(function (b) {
+      b.classList.toggle("selected", b.dataset.range === key);
+    });
+    fetch(root.dataset.url + "?range=" + encodeURIComponent(key), {credentials: "same-origin",
+      headers: {"Accept": "application/json"}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { if (!window.Chart) throw new Error("no chart"); draw(d); })
+      .catch(function () { message("Couldn't load prices"); });
+  }
+  root.querySelectorAll("button.range").forEach(function (b) {
+    b.addEventListener("click", function () { load(b.dataset.range); });
+  });
+  load("1M");
+})();
+</script>

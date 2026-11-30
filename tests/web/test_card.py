@@ -31,3 +31,16 @@ def test_card_page_without_grading(client, deps):
 
 def test_other_users_card_is_404(client, misty_item):
     assert client.get(f"/cards/{misty_item}").status_code == 404
+
+
+def test_card_page_shows_variant_and_chart(client, deps):
+    deps.repos.inventory.add(InventoryItem("ash", "v1", "sv03.5-199", None, None, "2026-11-27T00:00:00Z"))
+    deps.repos.price_history.put_point("sv03.5-199", "2026-11-29", 28126, "reverse-holofoil")
+    t = client.get("/cards/v1").text
+    assert "Variant: Reverse holo" in t and "/api/items/v1/history" in t and "chart.js@4.4.1" in t
+
+
+def test_card_page_without_history_has_no_variant_line(client, deps):
+    deps.repos.inventory.add(InventoryItem("ash", "v2", "sv03.5-025", None, None, "2026-11-27T00:00:00Z"))
+    t = client.get("/cards/v2").text
+    assert "Variant:" not in t and "/api/items/v2/history" in t

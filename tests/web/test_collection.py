@@ -17,3 +17,15 @@ def test_photo_links_last_an_hour(client, deps):
     else:
         import time
         assert int(q["Expires"][0]) - time.time() > 3000
+
+
+def test_collection_has_chart_and_set_progress(client, seeded):
+    t = client.get("/").text
+    assert 'id="chart-portfolio"' in t and "chart.js@4.4.1" in t and "/api/portfolio" in t
+    assert "2 / 3" in t and "collected" in t
+    assert 'data-range="1M"' in t and 'class="range selected" data-range="1M"' in t
+
+
+def test_collection_empty_has_no_chart(client):
+    t = client.get("/").text
+    assert "No cards yet" in t and "chart-portfolio" not in t

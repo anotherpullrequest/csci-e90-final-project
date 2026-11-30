@@ -3,9 +3,18 @@
 {% block content %}
 <div class="row" style="justify-content:space-between">
   <h1>My collection</h1>
-  <div><span class="muted">Total raw value</span> <strong>{{ total_cents | money }}</strong></div>
+  {% if not rows %}<div><span class="muted">Total raw value</span> <strong>{{ total_cents | money }}</strong></div>{% endif %}
 </div>
 {% if rows %}
+{% with chart_id="chart-portfolio", chart_url="/api/portfolio", chart_height=260, chart_value=total_cents %}
+{% include "_value_chart.html" %}
+{% endwith %}
+{% for s in progress %}
+<div class="set-progress">
+  <span>{{ s.set_name }}: <b>{{ s.owned }} / {{ s.total }}</b> collected · {{ s.pct }}%</span>
+  <div class="progress" role="progressbar" aria-valuenow="{{ s.pct }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ s.pct }}%"></span></div>
+</div>
+{% endfor %}
 <div class="grid">
   {% for r in rows %}
   <a class="tile" href="/cards/{{ r.item.item_id }}">

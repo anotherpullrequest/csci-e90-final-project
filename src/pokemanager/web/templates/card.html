@@ -11,8 +11,12 @@
     <h1 style="margin-top:12px">{{ card.name if card else item.card_id }}</h1>
     <div class="muted">{% if card %}{{ card.set_name }} · #{{ card.local_id }}/{{ card.set_card_count }} · {{ card.card_id }}{% endif %}</div>
     <p>Raw value: <strong>{{ (prices.raw_cents if prices else None) | money }}</strong></p>
+    {% if variant %}<div class="muted">Variant: {{ variant }} (TCGplayer market price)</div>{% endif %}
   </div>
   <div style="flex:1 1 420px">
+    {% with chart_id="chart-item", chart_url="/api/items/" ~ item.item_id ~ "/history", chart_height=180, chart_value=None %}
+    {% include "_value_chart.html" %}
+    {% endwith %}
     {% if est %}
     <div class="panel">
       <h2 style="margin:0 0 8px;font-size:18px">Likely PSA {{ est.grade_low }}{% if est.grade_high != est.grade_low %}–{{ est.grade_high }}{% endif %}</h2>
