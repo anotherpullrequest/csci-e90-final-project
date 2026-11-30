@@ -16,6 +16,14 @@ class Settings:
     table_grading: str
     table_sessions: str
     table_price_history: str
+    table_listings: str
+    table_wallets: str
+    table_market_orders: str
+    table_grading_orders: str
+    table_shop_orders: str
+    table_returns: str
+    table_pending_confirmations: str
+    table_decisions: str
     cognito_domain: str
     cognito_client_id: str
     cognito_user_pool_id: str
@@ -23,10 +31,12 @@ class Settings:
     session_secret: str
     grading_fee_cents: int = 2500
     shipping_cents: int = 1000
+    gateway_url: str | None = None
+    runtime_arn: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
-        optional = {"kb_id": None}
+        optional = {"kb_id": None, "gateway_url": None, "runtime_arn": None}
         values = {}
         for f in fields(cls):
             key = f.name.upper()
