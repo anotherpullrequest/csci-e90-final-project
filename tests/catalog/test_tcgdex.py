@@ -31,3 +31,23 @@ def test_fetch_set_maps_fields():
 def test_fetch_set_strips_leading_zeros_and_missing_image():
     cards = fetch_set("sv03.5", client_for(SET_FIXTURE))
     assert cards[1].card_id == "sv03.5-025" and cards[1].local_id == "25" and cards[1].image_url is None
+
+
+def test_fetch_set_maps_series_and_release():
+    payload = {**SET_FIXTURE, "serie": {"id": "sv", "name": "Scarlet & Violet"}, "releaseDate": "2023-09-22"}
+    c = fetch_set("sv03.5", client_for(payload))[0]
+    assert (c.series_id, c.series_name, c.release_date) == ("sv", "Scarlet & Violet", "2023-09-22")
+
+
+def test_fetch_set_without_series_is_none():
+    c = fetch_set("sv03.5", client_for(SET_FIXTURE))[0]
+    assert (c.series_id, c.series_name, c.release_date) == (None, None, None)
+
+
+def test_fetch_series_set_ids():
+    from pokemanager.catalog.tcgdex import fetch_series_set_ids
+
+    def h(req):
+        assert req.url == "https://api.tcgdex.net/v2/en/series/sv"
+        return httpx.Response(200, json={"sets": [{"id": "sv01"}, {"id": "sv03.5"}]})
+    assert fetch_series_set_ids("sv", httpx.Client(transport=httpx.MockTransport(h))) == ["sv01", "sv03.5"]

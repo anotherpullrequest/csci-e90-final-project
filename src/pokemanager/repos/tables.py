@@ -98,7 +98,7 @@ class _Repo:
 def _card(d: dict) -> CatalogCard:
     d = from_ddb(d)
     return CatalogCard(d["card_id"], d["name"], d["set_id"], d["set_name"], d["local_id"], int(d["set_card_count"]),
-                       d.get("image_url"))
+                       d.get("image_url"), d.get("series_id"), d.get("series_name"), d.get("release_date"))
 
 
 class CatalogRepo(_Repo):

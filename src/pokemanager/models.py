@@ -12,6 +12,9 @@ class CatalogCard:
     local_id: str
     set_card_count: int
     image_url: str | None
+    series_id: str | None = None
+    series_name: str | None = None
+    release_date: str | None = None  # the set's release date, "YYYY-MM-DD"
 
 
 @dataclass(frozen=True)

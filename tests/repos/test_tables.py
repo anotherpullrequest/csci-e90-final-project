@@ -76,3 +76,11 @@ def test_session_expired_returns_none(repos, monkeypatch):
     sid = repos.sessions.create({"sub": "ash"}, ttl_seconds=60)
     monkeypatch.setattr(tables.time, "time", lambda: now + 61)
     assert repos.sessions.get(sid) is None
+
+
+def test_catalog_roundtrip_keeps_series(repos):
+    from pokemanager.models import CatalogCard
+    a = CatalogCard("30th-001", "Pikachu", "30th", "30th Celebration", "1", 128, None, "me", "Mega Evolution", "2026-09-16")
+    b = CatalogCard("x-1", "Old", "x", "Old set", "1", 10, None)
+    repos.catalog.put_many([a, b])
+    assert repos.catalog.get("30th-001") == a and repos.catalog.get("x-1") == b
