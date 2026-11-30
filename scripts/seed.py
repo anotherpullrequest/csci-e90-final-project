@@ -23,7 +23,8 @@ SEED_DIR = ROOT / "data" / "seed"
 TABLES = ("catalog", "prices", "uploads", "inventory", "grading", "sessions", "price_history")
 FRANK = "frank@example.com"
 FRANK_COUNT, FRANK_TOP, FRANK_SPREAD_DAYS = 500, 25, 700
-FRANK_FEATURED_SET, FRANK_FEATURED, FRANK_FEATURED_TOP = "30th", 50, 10  # "add some 30th Celebration cards"
+# Mega Evolution cards the author asked for: set id -> (how many, how many of them are its most valuable)
+FRANK_FEATURED = {"30th": (50, 10), "me06": (30, 10)}
 FRANK_MIN_PRICED_SHARE = 0.5  # don't pick from a partial price run (TCGdex 503s); the next seed run picks
 DEMO_USERS = [("frank@example.com", "collector"), ("bob@example.com", "collector"), ("admin@example.com", "admin")]
 
@@ -85,8 +86,8 @@ def remove_frank_seeded(repos, frank_sub: str) -> int:
 
 
 def seed_frank(repos, frank_sub: str, today: date) -> int:
-    """Frank's 500 cards: the 25 most valuable priced cards, 50 from 30th Celebration (its 10 most valuable plus
-    random ones), and the rest at random. Purchase dates fall in the last 700 days but never before the set's release.
+    """Frank's 500 cards: the 25 most valuable priced cards; from Mega Evolution, 50 from 30th Celebration and 30
+    from Delta Reign (each led by its 10 most valuable); and the rest at random. Purchase dates fall in the last 700 days but never before the set's release.
 
     Only the first run picks; if any seed-frank-* item exists, nothing changes (use --repick-frank)."""
     if any(i.item_id.startswith("seed-frank-") for i in repos.inventory.list(frank_sub)):
@@ -101,17 +102,15 @@ def seed_frank(repos, frank_sub: str, today: date) -> int:
     rng = random.Random("frank")
     picks = [cid for _, cid in priced[:FRANK_TOP]]
     chosen = set(picks)
-    featured = [cid for _, cid in priced if cards[cid].set_id == FRANK_FEATURED_SET]
-    need = FRANK_FEATURED - sum(1 for cid in picks if cards[cid].set_id == FRANK_FEATURED_SET)
-    top_featured = [cid for cid in featured if cid not in chosen][:min(FRANK_FEATURED_TOP, max(need, 0))]
-    picks += top_featured
-    chosen.update(top_featured)
-    need -= len(top_featured)
-    rest_featured = sorted(cid for cid in featured if cid not in chosen)
-    more = rng.sample(rest_featured, min(max(need, 0), len(rest_featured)))
-    picks += more
-    chosen.update(more)
-    others = sorted(cid for _, cid in priced if cid not in chosen and cards[cid].set_id != FRANK_FEATURED_SET)
+    for set_id, (count, top_n) in FRANK_FEATURED.items():
+        featured = [cid for _, cid in priced if cards[cid].set_id == set_id]
+        need = count - sum(1 for cid in picks if cards[cid].set_id == set_id)
+        top_featured = [cid for cid in featured if cid not in chosen][:min(top_n, max(need, 0))]
+        rest_featured = sorted(cid for cid in featured if cid not in chosen and cid not in top_featured)
+        more = rng.sample(rest_featured, min(max(need - len(top_featured), 0), len(rest_featured)))
+        picks += top_featured + more
+        chosen.update(top_featured + more)
+    others = sorted(cid for _, cid in priced if cid not in chosen and cards[cid].set_id not in FRANK_FEATURED)
     picks += rng.sample(others, min(FRANK_COUNT - len(picks), len(others)))
     earliest = today - timedelta(days=FRANK_SPREAD_DAYS)
     dated = []

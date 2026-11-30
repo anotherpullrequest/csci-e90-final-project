@@ -146,7 +146,8 @@ def series_env(repos, state, sizes=(300, 300, 80)):
     sv, me = ("sv", "Scarlet & Violet"), ("me", "Mega Evolution")
     sets = {"sv03.5": set_json("sv03.5", "151", sizes[0], sv, "2023-09-22"),
             "sv02": set_json("sv02", "Paldea Evolved", sizes[1], sv, "2023-06-09"),
-            "30th": set_json("30th", "30th Celebration", sizes[2], me, "2026-09-16")}
+            "30th": set_json("30th", "30th Celebration", sizes[2], me, "2026-09-16"),
+            "me06": set_json("me06", "Delta Reign", sizes[3] if len(sizes) > 3 else 5, me, "2026-11-06")}
 
     def h(req):
         path = req.url.path
@@ -156,7 +157,7 @@ def series_env(repos, state, sizes=(300, 300, 80)):
             return httpx.Response(200, json=sets[path.rsplit("/", 1)[-1]])
         cid = path.rsplit("/", 1)[-1]
         n = int(cid.rsplit("-", 1)[-1])
-        price = n * state["mult"] / (2 if cid.startswith("30th") else 1)
+        price = n * state["mult"] / (2 if cid.startswith(("30th", "me06")) else 1)
         return httpx.Response(200, json={"pricing": {"tcgplayer": {"normal": {"marketPrice": price}}}})
     return SimpleNamespace(repos=repos, cognito=StubCognito(), http=httpx.Client(transport=httpx.MockTransport(h)),
                            password="Demo-password-123")
@@ -236,3 +237,13 @@ def test_frank_pick_waits_when_most_prices_failed(repos):
     counts = seed(["30th"], series_env(repos, {"mult": 1.0}, sizes=(10, 10, 10)), today=TODAY, history_days=2,
                   series=["sv"])
     assert counts["frank_items"] == 30
+
+
+def test_frank_mega_evolution_mix_50_30th_and_30_delta_reign(repos):
+    seed(["30th", "me06"], series_env(repos, {"mult": 1.0}, sizes=(300, 300, 80, 60)), today=TODAY, history_days=2,
+         series=["sv"])
+    ids = {i.card_id for i in repos.inventory.list("sub-frank")}
+    assert len(ids) == 500
+    assert sum(c.startswith("30th-") for c in ids) == 50
+    delta = {c for c in ids if c.startswith("me06-")}
+    assert len(delta) == 30 and {f"me06-{n:03d}" for n in range(51, 61)} <= delta

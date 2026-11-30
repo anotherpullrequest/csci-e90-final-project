@@ -52,7 +52,7 @@ The seed script loads:
 - Bob's starter collection from `data/seed/collections.json`;
 - today's real TCGplayer market prices (the same job as the daily refresh), which also become each card's raw price;
 - **sample** price history before today for every priced card: up to `--history-days` (default 730), but never before the card's set was released. It's labeled as sample data on the charts;
-- Frank's 500 cards: the 25 most valuable priced cards, 50 from 30th Celebration (its 10 most valuable plus 40 random), and the rest at random. Purchase dates are spread over the last 700 days, never before the card's set came out.
+- Frank's 500 cards: the 25 most valuable priced cards; from Mega Evolution, 50 from 30th Celebration and 30 from Delta Reign (each led by its 10 most valuable); and the rest at random. Purchase dates are spread over the last 700 days, never before the card's set came out.
 
 It is safe to re-run. Real prices are never overwritten, the sample history stays the same, and Frank's cards are picked only on the first run.
 
@@ -68,7 +68,7 @@ umask 077; python3 -c "import secrets;print(secrets.token_urlsafe(12)+'-A1a')" >
 
 | User | Role | Starts with |
 |---|---|---|
-| `frank@example.com` | collector | 500 seeded cards (50 from 30th Celebration) plus your live uploads |
+| `frank@example.com` | collector | 500 seeded cards (80 from Mega Evolution: 50 from 30th Celebration, 30 from Delta Reign) plus your live uploads |
 | `bob@example.com` | collector | 2 seeded cards |
 | `admin@example.com` | admin | — (the Admin page arrives in Plan 2) |
 
