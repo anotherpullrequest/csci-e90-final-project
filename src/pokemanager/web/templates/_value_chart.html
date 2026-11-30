@@ -15,7 +15,8 @@
 <script>
 (function () {
   var root = document.getElementById({{ chart_id | tojson }});
-  var GOOD = "#1f8a4c", BAD = "#b3261e", LABELS = {"1W": "past week", "1M": "past month", "3M": "past 3 months",
+  function token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  var last = null, LABELS = {"1W": "past week", "1M": "past month", "3M": "past 3 months",
     "1Y": "past year", "All": "all time"};
   var chart = null;
   function money(c) { return (c < 0 ? "-" : "") + "$" + (Math.abs(c) / 100).toLocaleString("en-US",
@@ -44,7 +45,9 @@
     root.querySelector(".chart-value").textContent = money(d.end_cents);
     root.querySelector(".range-change").innerHTML = change(d.change_cents, d.change_pct, LABELS[d.range] || "");
     root.querySelector(".day-change").innerHTML = change(d.day_change_cents, d.day_change_pct, "today");
-    var color = (d.change_cents || 0) >= 0 ? GOOD : BAD, su = d.sample_until;
+    last = d;
+    var color = token((d.change_cents || 0) >= 0 ? "--good" : "--bad"), su = d.sample_until;
+    var muted = token("--muted"), grid = token("--line");
     var hasSample = !!su && pts.some(function (p) { return p.date <= su && p.cents !== null; });
     var cap = root.querySelector(".chart-caption");
     cap.textContent = hasSample ? "Prices before " + dayAfter(su) + " are sample data." : "";
@@ -66,8 +69,9 @@
         maintainAspectRatio: false, animation: false, interaction: {mode: "index", intersect: false},
         plugins: {legend: {display: false}, tooltip: {callbacks: {
           label: function (ctx) { return money(Math.round(ctx.parsed.y * 100)); }}}},
-        scales: {x: {ticks: {maxTicksLimit: 6, autoSkip: true}, grid: {display: false}},
-                 y: {ticks: {callback: function (v) { return "$" + v.toLocaleString("en-US"); }}}}
+        scales: {x: {ticks: {maxTicksLimit: 6, autoSkip: true, color: muted}, grid: {display: false}},
+                 y: {ticks: {color: muted, callback: function (v) { return "$" + v.toLocaleString("en-US"); }},
+                     grid: {color: grid}}}
       }
     });
   }
@@ -84,6 +88,11 @@
   root.querySelectorAll("button.range").forEach(function (b) {
     b.addEventListener("click", function () { load(b.dataset.range); });
   });
+  document.addEventListener("pm-themechange", function () { if (last && window.Chart) draw(last); });
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (mq.addEventListener) mq.addEventListener("change", function () { if (last && window.Chart) draw(last); });
+  }
   load("1M");
 })();
 </script>

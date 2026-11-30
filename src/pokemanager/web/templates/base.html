@@ -4,9 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}PokeManager{% endblock %}</title>
+  <script>
+    try { var t = localStorage.getItem("pm-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+  </script>
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <style>
-    :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#5d6678; --line:#e3e6ee; --accent:#d62e2e; --good:#1f8a4c; --bad:#b3261e; }
+    :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#5d6678; --line:#e3e6ee; --accent:#d62e2e; --good:#1f8a4c; --bad:#b3261e; --missing-line:#b8bec9; --on-ink:#fff; color-scheme:light; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f1420; --card:#181e2c; --ink:#e7eaf1; --muted:#9aa3b5; --line:#2b3344; --accent:#ef5350; --good:#3fb873; --bad:#f2706a; --missing-line:#56607a; --on-ink:#0f1420; color-scheme:dark; } }
+    :root[data-theme="dark"] { --bg:#0f1420; --card:#181e2c; --ink:#e7eaf1; --muted:#9aa3b5; --line:#2b3344; --accent:#ef5350; --good:#3fb873; --bad:#f2706a; --missing-line:#56607a; --on-ink:#0f1420; color-scheme:dark; }
     * { box-sizing:border-box; }
     body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
     header { background:var(--card); border-bottom:1px solid var(--line); }
@@ -37,7 +42,7 @@
     .chart-area { position:relative; margin-top:8px; }
     .ranges { gap:6px; margin-top:8px; }
     .range { font:inherit; font-size:13px; padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--ink); cursor:pointer; }
-    .range.selected { background:var(--ink); color:#fff; border-color:var(--ink); }
+    .range.selected { background:var(--ink); color:var(--on-ink); border-color:var(--ink); }
     .set-progress { margin:0 0 16px; font-size:14px; }
     .progress { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:4px; max-width:420px; }
     .progress span { display:block; height:100%; background:var(--accent); }
@@ -54,10 +59,13 @@
     .switch.off { color:var(--muted); cursor:not-allowed; }
     .series h2 { font-size:20px; margin:28px 0 4px; }
     .set h3 { font-size:16px; margin:16px 0 4px; }
-    .tile.missing { border:2px dashed #b8bec9; background:transparent; }
+    .tile.missing { border:2px dashed var(--missing-line); background:transparent; }
     .tile.missing img { filter:grayscale(1); opacity:.45; }
     .tile.missing .name, .tile.missing .muted { color:var(--muted); }
     .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+    .theme-toggle { font:inherit; font-size:13px; background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:3px 10px; cursor:pointer; }
+    a { color:var(--accent); }
+    nav a, .tile { color:var(--ink); }
     .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
   </style>
 </head>
@@ -67,7 +75,24 @@
   {% if user %}<a href="/">Collection</a><a href="/add">Add card</a>
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
   {% else %}<a class="btn" href="/login">Sign in</a>{% endif %}
+  <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Color theme">Theme: Auto</button>
 </nav></header>
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById("theme-toggle");
+  var order = ["auto", "light", "dark"], names = {auto: "Auto", light: "Light", dark: "Dark"};
+  function current() { return root.getAttribute("data-theme") || "auto"; }
+  function show() { btn.textContent = "Theme: " + names[current()]; }
+  btn.addEventListener("click", function () {
+    var next = order[(order.indexOf(current()) + 1) % order.length];
+    if (next === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", next);
+    try { if (next === "auto") localStorage.removeItem("pm-theme"); else localStorage.setItem("pm-theme", next); } catch (e) {}
+    show();
+    document.dispatchEvent(new Event("pm-themechange"));
+  });
+  show();
+})();
+</script>
 <main>{% block content %}{% endblock %}</main>
 </body>
 </html>
