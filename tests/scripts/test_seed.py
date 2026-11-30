@@ -247,3 +247,19 @@ def test_frank_mega_evolution_mix_50_30th_and_30_delta_reign(repos):
     assert sum(c.startswith("30th-") for c in ids) == 50
     delta = {c for c in ids if c.startswith("me06-")}
     assert len(delta) == 30 and {f"me06-{n:03d}" for n in range(51, 61)} <= delta
+
+
+def test_featured_sets_config_spreads_beyond_151():
+    from scripts.seed import FRANK_COUNT, FRANK_FEATURED, FRANK_TOP
+    assert FRANK_FEATURED["sv08.5"][0] == 40  # Prismatic Evolutions
+    assert {"sv08", "sv04.5", "sv10", "30th", "me06"} <= set(FRANK_FEATURED)
+    assert "sv03.5" not in FRANK_FEATURED
+    assert FRANK_TOP + sum(n for n, _ in FRANK_FEATURED.values()) < FRANK_COUNT
+
+
+def test_any_featured_set_gets_its_count(repos, monkeypatch):
+    import scripts.seed as seed_mod
+    monkeypatch.setattr(seed_mod, "FRANK_FEATURED", {"sv02": (40, 10), "30th": (20, 5)})
+    seed(["30th"], series_env(repos, {"mult": 1.0}), today=TODAY, history_days=2, series=["sv"])
+    ids = {i.card_id for i in repos.inventory.list("sub-frank")}
+    assert sum(c.startswith("sv02-") for c in ids) == 40 and sum(c.startswith("30th-") for c in ids) == 20

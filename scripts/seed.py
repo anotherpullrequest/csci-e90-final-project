@@ -23,8 +23,16 @@ SEED_DIR = ROOT / "data" / "seed"
 TABLES = ("catalog", "prices", "uploads", "inventory", "grading", "sessions", "price_history")
 FRANK = "frank@example.com"
 FRANK_COUNT, FRANK_TOP, FRANK_SPREAD_DAYS = 500, 25, 700
-# Mega Evolution cards the author asked for: set id -> (how many, how many of them are its most valuable)
-FRANK_FEATURED = {"30th": (50, 10), "me06": (30, 10)}
+# Sets the author asked to see in Frank's collection: set id -> (how many, how many are its most valuable).
+# The rest of the 500 is random across every priced card, so 151 and the other sets still appear.
+FRANK_FEATURED = {
+    "sv08.5": (40, 10),  # Prismatic Evolutions
+    "sv08": (25, 5),     # Surging Sparks
+    "sv04.5": (25, 5),   # Paldean Fates
+    "sv10": (25, 5),     # Destined Rivals
+    "30th": (50, 10),    # 30th Celebration (Mega Evolution)
+    "me06": (30, 10),    # Delta Reign (Mega Evolution)
+}
 FRANK_MIN_PRICED_SHARE = 0.5  # don't pick from a partial price run (TCGdex 503s); the next seed run picks
 DEMO_USERS = [("frank@example.com", "collector"), ("bob@example.com", "collector"), ("admin@example.com", "admin")]
 
@@ -86,8 +94,9 @@ def remove_frank_seeded(repos, frank_sub: str) -> int:
 
 
 def seed_frank(repos, frank_sub: str, today: date) -> int:
-    """Frank's 500 cards: the 25 most valuable priced cards; from Mega Evolution, 50 from 30th Celebration and 30
-    from Delta Reign (each led by its 10 most valuable); and the rest at random. Purchase dates fall in the last 700 days but never before the set's release.
+    """Frank's 500 cards: the 25 most valuable priced cards; a set number from each FRANK_FEATURED set (Prismatic
+    Evolutions, Surging Sparks, Paldean Fates, Destined Rivals, 30th Celebration, Delta Reign), each led by its most
+    valuable; and the rest at random across all priced cards. Purchase dates fall in the last 700 days but never before the set's release.
 
     Only the first run picks; if any seed-frank-* item exists, nothing changes (use --repick-frank)."""
     if any(i.item_id.startswith("seed-frank-") for i in repos.inventory.list(frank_sub)):
