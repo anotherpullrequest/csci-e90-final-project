@@ -84,3 +84,11 @@ def test_catalog_roundtrip_keeps_series(repos):
     b = CatalogCard("x-1", "Old", "x", "Old set", "1", 10, None)
     repos.catalog.put_many([a, b])
     assert repos.catalog.get("30th-001") == a and repos.catalog.get("x-1") == b
+
+
+def test_inventory_delete(repos):
+    from pokemanager.models import InventoryItem
+    for i in ("a", "b"):
+        repos.inventory.add(InventoryItem("u", i, "c", None, None, "2026-11-01T00:00:00Z"))
+    repos.inventory.delete("u", "a")
+    assert [i.item_id for i in repos.inventory.list("u")] == ["b"]

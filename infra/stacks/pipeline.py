@@ -79,7 +79,7 @@ class PipelineStack(cdk.Stack):
         # Daily market-price refresh: TCGdex -> price_history + prices.raw_cents. Only the three price tables.
         refresh = lambda_.DockerImageFunction(
             self, "RefreshPrices", code=image("refresh_prices_handler"),
-            architecture=lambda_.Architecture.ARM_64, memory_size=512, timeout=cdk.Duration.minutes(5),
+            architecture=lambda_.Architecture.ARM_64, memory_size=512, timeout=cdk.Duration.minutes(10),
             environment=env, retry_attempts=0)  # Scheduler invokes async; a failed day must not re-run 3x
         tables["catalog"].grant_read_data(refresh)
         tables["prices"].grant_read_write_data(refresh)

@@ -11,7 +11,7 @@ How to deploy, seed, use and tear down PokeManager from a clean checkout. All co
 
 ```sh
 uv venv .venv --python 3.12 && uv pip install -e ".[dev,infra]"
-.venv/bin/python -m pytest -q          # 158 tests, no AWS needed
+.venv/bin/python -m pytest -q          # 197 tests, no AWS needed
 set -a; source .env; set +a             # load credentials into this shell
 aws sts get-caller-identity             # check the identity
 ```
@@ -46,18 +46,18 @@ aws cloudformation describe-stacks --stack-name PokeManagerWeb \
 ## Seed
 
 The seed script loads:
-- the TCGdex catalog for each `--sets` value;
+- the TCGdex catalog: every set in each `--series` (e.g. `sv` = all 19 Scarlet & Violet sets) plus each `--sets` value (the demo adds Delta Reign `me06` and 30th Celebration `30th`, about 4,000 cards in all);
 - placeholder graded (PSA) prices from `data/seed/prices.json`;
 - the demo users;
 - Bob's starter collection from `data/seed/collections.json`;
 - today's real TCGplayer market prices (the same job as the daily refresh), which also become each card's raw price;
-- about two years of **sample** price history before today for every priced card (`--history-days`, default 730), labeled as sample data on the charts;
-- Frank's 100 cards: the 10 most valuable priced cards plus 90 random ones, bought on dates spread over the last 700 days.
+- **sample** price history before today for every priced card: up to `--history-days` (default 730), but never before the card's set was released. It's labeled as sample data on the charts;
+- Frank's 500 cards: the 25 most valuable priced cards, 50 from 30th Celebration (its 10 most valuable plus 40 random), and the rest at random. Purchase dates are spread over the last 700 days, never before the card's set came out.
 
 It is safe to re-run. Real prices are never overwritten, the sample history stays the same, and Frank's cards are picked only on the first run.
 
 ```sh
-DEMO_PASSWORD="$(cat .demo-password)" .venv/bin/python scripts/seed.py --sets sv03.5 --env-from-stack
+DEMO_PASSWORD="$(cat .demo-password)" .venv/bin/python scripts/seed.py --series sv --sets me06 --sets 30th --env-from-stack
 ```
 
 `DEMO_PASSWORD` must have at least 12 characters with upper case, lower case, a digit and a symbol (the Cognito policy). One way to create it:
@@ -68,7 +68,7 @@ umask 077; python3 -c "import secrets;print(secrets.token_urlsafe(12)+'-A1a')" >
 
 | User | Role | Starts with |
 |---|---|---|
-| `frank@example.com` | collector | 100 seeded cards plus your live uploads |
+| `frank@example.com` | collector | 500 seeded cards (50 from 30th Celebration) plus your live uploads |
 | `bob@example.com` | collector | 2 seeded cards |
 | `admin@example.com` | admin | — (the Admin page arrives in Plan 2) |
 
@@ -82,7 +82,7 @@ umask 077; python3 -c "import secrets;print(secrets.token_urlsafe(12)+'-A1a')" >
    - "Likely PSA x–y";
    - the worth-it table (expected graded value − raw value − $25 fee − $10 shipping);
    - the recommendation.
-5. **Collection** shows the collection's value like a stock portfolio: the current value, the change over the chosen range and today, and a chart with **1W · 1M · 3M · 1Y · All**. Dashed parts of the line are sample data (the caption gives the cut-over date). Below it: "N / 207 collected" per set, then the cards. The card page has the same chart for that card, plus the TCGplayer variant the price comes from.
+5. **Collection** shows the collection's value like a stock portfolio: the current value, the change over the chosen range and today, and a chart with **1W · 1M · 3M · 1Y · All**. Dashed parts of the line are sample data (the caption gives the cut-over date). Below it, a filter (All sets, one series, or one set) and a **Show missing** switch: for a single set it fills in the cards you don't own, greyed out with a dashed border. Cards are grouped by series, then set, each with "N / total collected". The header has a **Theme** button (Auto / Light / Dark). The card page has the same chart for that card, plus the TCGplayer variant the price comes from.
 
 What you'll see when things go wrong:
 - **A photo that isn't a card**, or a card not in the catalog, ends on "We couldn't match this card…", with a catalog search.
@@ -107,21 +107,13 @@ aws lambda invoke --function-name "$FN" /dev/stdout
 
 ### Re-pick Frank's cards
 
-The seed picks Frank's 100 cards only once. To get a fresh pick, delete his `seed-frank-*` items and re-run the seed:
+The seed picks Frank's cards only once. To get a fresh pick, re-run the seed with `--repick-frank`. It deletes only his `seed-frank-*` items; cards he uploaded himself stay.
 
 ```sh
-INV=$(aws cloudformation describe-stacks --stack-name PokeManagerData \
-  --query "Stacks[0].Outputs[?OutputKey=='TableInventory'].OutputValue" --output text)
-POOL=$(aws cloudformation describe-stacks --stack-name PokeManagerIdentity \
-  --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
-SUB=$(aws cognito-idp admin-get-user --user-pool-id "$POOL" --username frank@example.com \
-  --query "UserAttributes[?Name=='sub'].Value" --output text)
-aws dynamodb query --table-name "$INV" --key-condition-expression "user_sub = :u AND begins_with(item_id, :p)" \
-  --expression-attribute-values "{\":u\":{\"S\":\"$SUB\"},\":p\":{\"S\":\"seed-frank-\"}}" \
-  --query "Items[].item_id.S" --output text | tr '\t' '\n' | while read -r ID; do
-  aws dynamodb delete-item --table-name "$INV" --key "{\"user_sub\":{\"S\":\"$SUB\"},\"item_id\":{\"S\":\"$ID\"}}"
-done
+DEMO_PASSWORD="$(cat .demo-password)" .venv/bin/python scripts/seed.py --series sv --sets me06 --sets 30th --env-from-stack --repick-frank
 ```
+
+A full seed takes several minutes (about 4,000 cards). TCGdex sometimes returns 503s or briefly blocks bursts. If `real prices today` is far below the card count, wait a minute and run the seed again (without `--repick-frank`); it's safe to repeat.
 
 ## Tear down
 

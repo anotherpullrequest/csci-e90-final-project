@@ -37,7 +37,7 @@ def test_three_pipeline_functions_with_handlers(templates):
 
 def test_refresh_function_sizing(templates):
     props = _image_fns(templates)[REFRESH][1]["Properties"]
-    assert props["MemorySize"] == 512 and props["Timeout"] == 300
+    assert props["MemorySize"] == 512 and props["Timeout"] == 600
 
 
 def test_refresh_is_not_retried_by_lambda(templates):

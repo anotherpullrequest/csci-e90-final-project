@@ -80,14 +80,13 @@ def frank(repos):
     return sorted((i.item_id, i.card_id, i.added_at) for i in repos.inventory.list("sub-frank"))
 
 
-def test_frank_gets_100_items_with_top_10(repos):
+def test_frank_pick_caps_at_priced_cards(repos):
     counts = seed(["sv03.5"], big_env(repos, {"mult": 1.0}), today=date(2026, 11, 30), history_days=30)
     items = repos.inventory.list("sub-frank")
-    assert len(items) == 100 and counts["frank_items"] == 100
+    assert len(items) == 110 and counts["frank_items"] == 110
     assert all(i.item_id.startswith("seed-frank-") and i.front_key is None for i in items)
-    assert {f"sv03.5-{n:03d}" for n in range(101, 111)} <= {i.card_id for i in items}
-    assert all("2025-01-04" <= i.added_at[:10] <= "2026-11-30" for i in items)
-    assert len({i.card_id for i in items}) == 100
+    assert all("2024-12-30" <= i.added_at[:10] <= "2026-11-30" for i in items)
+    assert len({i.card_id for i in items}) == 110
 
 
 def test_rerun_later_day_keeps_frank_items(repos):
@@ -133,3 +132,90 @@ def test_output_keys_match_data_stack():
     stacks = build(cdk.App(context={"budget_email": "you@example.com", "account": "123456789012"}))
     outputs = Template.from_stack(stacks.data).to_json()["Outputs"]
     assert all(output_key(t) in outputs for t in TABLES)
+
+
+# --- Plan 1c: whole series, release-aware history, Frank's 500 -------------------------------------------------
+def set_json(set_id, name, n, serie, release):
+    return {"id": set_id, "name": name, "cardCount": {"official": n, "total": n}, "releaseDate": release,
+            "serie": {"id": serie[0], "name": serie[1]},
+            "cards": [{"id": f"{set_id}-{i:03d}", "localId": f"{i:03d}", "name": f"{name} {i}"} for i in range(1, n + 1)]}
+
+
+def series_env(repos, state, sizes=(300, 300, 80)):
+    """sv = [sv03.5, sv02]; 30th separate. Price = number * mult (sv) or number * mult / 2 (30th)."""
+    sv, me = ("sv", "Scarlet & Violet"), ("me", "Mega Evolution")
+    sets = {"sv03.5": set_json("sv03.5", "151", sizes[0], sv, "2023-09-22"),
+            "sv02": set_json("sv02", "Paldea Evolved", sizes[1], sv, "2023-06-09"),
+            "30th": set_json("30th", "30th Celebration", sizes[2], me, "2026-09-16")}
+
+    def h(req):
+        path = req.url.path
+        if path.endswith("/series/sv"):
+            return httpx.Response(200, json={"sets": [{"id": "sv03.5"}, {"id": "sv02"}]})
+        if "/sets/" in path:
+            return httpx.Response(200, json=sets[path.rsplit("/", 1)[-1]])
+        cid = path.rsplit("/", 1)[-1]
+        n = int(cid.rsplit("-", 1)[-1])
+        price = n * state["mult"] / (2 if cid.startswith("30th") else 1)
+        return httpx.Response(200, json={"pricing": {"tcgplayer": {"normal": {"marketPrice": price}}}})
+    return SimpleNamespace(repos=repos, cognito=StubCognito(), http=httpx.Client(transport=httpx.MockTransport(h)),
+                           password="Demo-password-123")
+
+
+TODAY = date(2026, 11, 30)
+
+
+def test_series_flag_loads_every_set_in_series(repos):
+    env = series_env(repos, {"mult": 1.0}, sizes=(3, 4, 2))
+    counts = seed(["sv03.5", "30th"], env, today=TODAY, history_days=5, series=["sv"])
+    assert {c.set_id for c in repos.catalog.all_cards()} == {"sv03.5", "sv02", "30th"}
+    assert counts["cards"] == 9
+    assert repos.catalog.get("sv02-001").series_name == "Scarlet & Violet"
+
+
+def test_frank_gets_500_with_top_25_and_50_from_30th(repos):
+    counts = seed(["30th"], series_env(repos, {"mult": 1.0}), today=TODAY, history_days=3, series=["sv"])
+    items = repos.inventory.list("sub-frank")
+    ids = {i.card_id for i in items}
+    assert len(items) == 500 == counts["frank_items"] and len(ids) == 500
+    top25 = {f"sv02-{n:03d}" for n in range(288, 301)} | {f"sv03.5-{n:03d}" for n in range(289, 301)}
+    assert top25 <= ids
+    thirty = {c for c in ids if c.startswith("30th-")}
+    assert len(thirty) == 50 and {f"30th-{n:03d}" for n in range(71, 81)} <= thirty
+
+
+def test_frank_added_dates_not_before_set_release(repos):
+    seed(["30th"], series_env(repos, {"mult": 1.0}), today=TODAY, history_days=3, series=["sv"])
+    items = repos.inventory.list("sub-frank")
+    assert all(i.added_at[:10] >= "2026-09-16" for i in items if i.card_id.startswith("30th-"))
+    assert all("2024-12-30" <= i.added_at[:10] <= "2026-11-30" for i in items)
+    assert len({i.added_at[:10] for i in items}) > 100
+
+
+def test_sample_history_starts_at_release(repos):
+    seed(["30th"], series_env(repos, {"mult": 1.0}, sizes=(1, 1, 1)), today=TODAY, history_days=730, series=["sv"])
+    h30 = repos.price_history.get("30th-001")
+    assert min(h30.points) == "2026-09-16" and h30.sample_until == "2026-11-29" and len(h30.points) == 76
+    hsv = repos.price_history.get("sv02-001")
+    assert len(hsv.points) == 731
+
+
+def test_repick_frank_replaces_seeded_items(repos):
+    state = {"mult": 1.0}
+    seed(["30th"], series_env(repos, state), today=TODAY, history_days=2, series=["sv"])
+    before = frank(repos)
+    state["mult"] = 3.0
+    counts = seed(["30th"], series_env(repos, state), today=date(2026, 12, 2), history_days=2, series=["sv"],
+                  repick_frank=True)
+    assert counts["frank_removed"] == 500 and counts["frank_items"] == 500
+    assert len(repos.inventory.list("sub-frank")) == 500 and frank(repos) != before
+
+
+def test_repick_keeps_live_uploads(repos):
+    from pokemanager.models import InventoryItem
+    env = series_env(repos, {"mult": 1.0}, sizes=(10, 10, 5))
+    seed(["30th"], env, today=TODAY, history_days=2, series=["sv"])
+    repos.inventory.add(InventoryItem("sub-frank", "upl-1", "sv02-001", "photos/x/front.jpg", None,
+                                      "2026-11-29T10:00:00Z"))
+    seed(["30th"], env, today=TODAY, history_days=2, series=["sv"], repick_frank=True)
+    assert repos.inventory.get("sub-frank", "upl-1") is not None

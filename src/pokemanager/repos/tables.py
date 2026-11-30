@@ -248,6 +248,9 @@ class InventoryRepo(_Repo):
         item = self.table.get_item(Key={"user_sub": user_sub, "item_id": item_id}).get("Item")
         return InventoryItem(**from_ddb(item)) if item else None
 
+    def delete(self, user_sub: str, item_id: str) -> None:
+        self.table.delete_item(Key={"user_sub": user_sub, "item_id": item_id})
+
     def list(self, user_sub: str) -> list[InventoryItem]:
         rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
         return sorted((InventoryItem(**from_ddb(r)) for r in rows), key=lambda i: i.added_at)
