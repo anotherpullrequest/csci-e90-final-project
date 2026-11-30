@@ -8,7 +8,7 @@ PokeManager, the CSCI E-90 final project: a Pokémon card collection manager. It
 - Design: `docs/superpowers/specs/2026-11-27-pokemanager-design.md`
 - Plans: `docs/superpowers/plans/`
 - Spike findings: `docs/superpowers/spikes/2026-11-findings.md`
-- Plan 1 (layers 1–2) and Plan 1b (collection value chart: `price_history` table, daily TCGdex refresh Lambda, Chart.js charts, Frank's 100 seeded cards) are built; Plan 2 (assistant, Gateway, Cedar) is next.
+- Plan 1 (layers 1–2) and Plan 1b (collection value chart: `price_history` table, daily TCGdex refresh Lambda, Chart.js charts, Frank's 100 seeded cards) are built; Plan 2 (governed assistant: AgentCore Runtime + Gateway, interceptor, 16 Cedar policies, confirmations, marketplace, Shop returns, Admin Agent Activity) is built — spec `docs/superpowers/specs/2026-11-30-governed-assistant-design.md`. Live scenario run: `PM_LIVE=1 pytest tests/scenarios`.
 
 Layout:
 - `src/pokemanager/`: domain logic, repos, pipeline and the FastAPI web app.
