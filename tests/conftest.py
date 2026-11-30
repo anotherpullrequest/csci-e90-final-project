@@ -27,7 +27,7 @@ def ddb(aws):
 @pytest.fixture
 def repos(ddb):
     from pokemanager.repos.tables import build_repos
-    return build_repos(ddb, {name: name for name in ("catalog", "prices", "uploads", "inventory", "grading", "sessions")})
+    return build_repos(ddb, {name: name for name in ("catalog", "prices", "uploads", "inventory", "grading", "sessions", "price_history")})
 
 
 @pytest.fixture

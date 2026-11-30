@@ -32,7 +32,7 @@ def test_pipeline_can_invoke_bedrock(templates):
 
 
 def test_tables_have_expected_keys(templates):
-    templates.data.resource_count_is("AWS::DynamoDB::Table", 6)
+    templates.data.resource_count_is("AWS::DynamoDB::Table", 7)
     templates.data.has_resource_properties("AWS::DynamoDB::Table", {
         "KeySchema": [{"AttributeName": "user_sub", "KeyType": "HASH"}, {"AttributeName": "upload_id", "KeyType": "RANGE"}]})
     templates.data.has_resource_properties("AWS::DynamoDB::Table", {

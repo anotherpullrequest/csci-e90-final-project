@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
-from pokemanager.models import (CardPrices, CatalogCard, GradeEstimate, GradingResult, IdentifyResult,
+from pokemanager.models import (CardHistory, CardPrices, CatalogCard, GradeEstimate, GradingResult, IdentifyResult,
                                 InventoryItem, SubScore, Upload)
 
 # name -> (partition key, sort key or None, GSIs as {index_name: partition key}, ttl attribute or None)
@@ -19,6 +19,7 @@ TABLE_SPECS: dict[str, tuple[str, str | None, dict[str, str], str | None]] = {
     "inventory": ("user_sub", "item_id", {}, None),
     "grading": ("user_sub", "item_id", {}, None),
     "sessions": ("sid", None, {}, "expires_at"),
+    "price_history": ("card_id", None, {}, None),
 }
 
 
@@ -67,6 +68,18 @@ def _scan_all(table, **kwargs) -> list[dict]:
     return items
 
 
+def _batch_get(resource, table_name: str, key: str, ids) -> list[dict]:
+    """BatchGetItem in chunks of 100, retrying UnprocessedKeys."""
+    ids, items = list(dict.fromkeys(ids)), []
+    for i in range(0, len(ids), 100):
+        request = {table_name: {"Keys": [{key: v} for v in ids[i:i + 100]]}}
+        while request:
+            resp = resource.batch_get_item(RequestItems=request)
+            items += resp["Responses"].get(table_name, [])
+            request = resp.get("UnprocessedKeys") or None
+    return items
+
+
 def _query_all(table, **kwargs) -> list[dict]:
     items, resp = [], table.query(**kwargs)
     items += resp["Items"]
@@ -78,6 +91,7 @@ def _query_all(table, **kwargs) -> list[dict]:
 
 class _Repo:
     def __init__(self, table_name: str, dynamodb_resource):
+        self.resource = dynamodb_resource
         self.table = dynamodb_resource.Table(table_name)
 
 
@@ -115,12 +129,73 @@ class PricesRepo(_Repo):
     def put(self, p: CardPrices) -> None:
         self.table.put_item(Item=to_ddb({"card_id": p.card_id, "raw_cents": p.raw_cents, "psa_cents": p.psa_cents}))
 
+    def set_raw(self, card_id: str, raw_cents: int) -> None:
+        """Update the raw price only; an existing psa_cents is never changed."""
+        self.table.update_item(Key={"card_id": card_id},
+                               UpdateExpression="SET raw_cents = :r, psa_cents = if_not_exists(psa_cents, :empty)",
+                               ExpressionAttributeValues={":r": raw_cents, ":empty": {}})
+
     def get(self, card_id: str) -> CardPrices | None:
         item = self.table.get_item(Key={"card_id": card_id}).get("Item")
-        if not item:
-            return None
-        d = from_ddb(item)
-        return CardPrices(d["card_id"], int(d["raw_cents"]), {int(k): int(v) for k, v in d.get("psa_cents", {}).items()})
+        return _prices(item) if item else None
+
+    def get_many(self, card_ids) -> dict[str, CardPrices]:
+        return {p.card_id: p for p in map(_prices, _batch_get(self.resource, self.table.name, "card_id", card_ids))}
+
+
+def _prices(item: dict) -> CardPrices:
+    d = from_ddb(item)
+    return CardPrices(d["card_id"], int(d["raw_cents"]), {int(k): int(v) for k, v in d.get("psa_cents", {}).items()})
+
+
+def _history(item: dict) -> CardHistory:
+    d = from_ddb(item)
+    return CardHistory(d["card_id"], {k: int(v) for k, v in d.get("points", {}).items()}, d.get("sample_until"),
+                       d.get("variant"))
+
+
+class PriceHistoryRepo(_Repo):
+    """One item per card: `points` maps "YYYY-MM-DD" to cents; dates after `sample_until` are real."""
+
+    def get(self, card_id: str) -> CardHistory | None:
+        item = self.table.get_item(Key={"card_id": card_id}).get("Item")
+        return _history(item) if item else None
+
+    def get_many(self, card_ids) -> dict[str, CardHistory]:
+        return {h.card_id: h for h in map(_history, _batch_get(self.resource, self.table.name, "card_id", card_ids))}
+
+    def put_point(self, card_id: str, day: str, cents: int, variant: str | None = None) -> None:
+        """Set one date. DynamoDB can't SET points.<d> before `points` exists, so create the map if needed."""
+        extra, values = ("", {}) if variant is None else (", variant = :v", {":v": variant})
+        for attempt in range(2):
+            try:
+                self.table.update_item(Key={"card_id": card_id}, UpdateExpression="SET points.#d = :c" + extra,
+                                       ConditionExpression=Attr("points").exists(),
+                                       ExpressionAttributeNames={"#d": day},
+                                       ExpressionAttributeValues={":c": cents, **values})
+                return
+            except ClientError as e:
+                if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                    raise
+            try:
+                self.table.update_item(Key={"card_id": card_id}, UpdateExpression="SET points = :m" + extra,
+                                       ConditionExpression=Attr("points").not_exists(),
+                                       ExpressionAttributeValues={":m": {day: cents}, **values})
+                return
+            except ClientError as e:
+                if e.response["Error"]["Code"] != "ConditionalCheckFailedException" or attempt:
+                    raise
+
+    def put_sample(self, card_id: str, points: dict[str, int], sample_until: str) -> None:
+        """Write sample points up to `sample_until`; real points (after the old sample_until) always win."""
+        old = self.get(card_id)
+        real = {} if old is None else {d: c for d, c in old.points.items()
+                                       if old.sample_until is None or d > old.sample_until}
+        merged = {d: c for d, c in points.items() if d <= sample_until and d not in real} | real
+        item = {"card_id": card_id, "points": merged, "sample_until": sample_until}
+        if old and old.variant:
+            item["variant"] = old.variant
+        self.table.put_item(Item=to_ddb(item))
 
 
 class UploadsRepo(_Repo):
@@ -222,5 +297,5 @@ class SessionsRepo(_Repo):
 
 def build_repos(dynamodb_resource, names: dict[str, str]) -> SimpleNamespace:
     classes = {"catalog": CatalogRepo, "prices": PricesRepo, "uploads": UploadsRepo, "inventory": InventoryRepo,
-               "grading": GradingRepo, "sessions": SessionsRepo}
+               "grading": GradingRepo, "sessions": SessionsRepo, "price_history": PriceHistoryRepo}
     return SimpleNamespace(**{k: cls(names[k], dynamodb_resource) for k, cls in classes.items()})

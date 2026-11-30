@@ -13,6 +13,7 @@ def test_settings_from_env_reads_and_defaults(monkeypatch):
     assert s.grading_fee_cents == 2500 and s.shipping_cents == 1000
     assert s.kb_id is None
     assert s.photos_bucket == "photos" and s.table_sessions == "sessions"
+    assert s.table_price_history == "price_history"
 
 
 def test_settings_overrides_fees(monkeypatch):

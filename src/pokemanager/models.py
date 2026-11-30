@@ -57,6 +57,14 @@ class CardPrices:
 
 
 @dataclass(frozen=True)
+class CardHistory:
+    card_id: str
+    points: dict[str, int]  # "YYYY-MM-DD" -> cents
+    sample_until: str | None = None  # last date holding sample (generated) data
+    variant: str | None = None  # TCGplayer variant the points come from
+
+
+@dataclass(frozen=True)
 class GradingResult:
     expected_graded_cents: int
     raw_cents: int

@@ -36,7 +36,8 @@ class Deps:
         s = Settings.from_env()
         bedrock_config = Config(retries={"max_attempts": 8, "mode": "adaptive"}, read_timeout=100, connect_timeout=10)
         names = {"catalog": s.table_catalog, "prices": s.table_prices, "uploads": s.table_uploads,
-                 "inventory": s.table_inventory, "grading": s.table_grading, "sessions": s.table_sessions}
+                 "inventory": s.table_inventory, "grading": s.table_grading, "sessions": s.table_sessions,
+                 "price_history": s.table_price_history}
         return cls(
             settings=s,
             s3=boto3.client("s3", region_name=s.region),

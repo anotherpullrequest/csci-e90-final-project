@@ -8,6 +8,7 @@ REQUIRED_ENV = {
     "TABLE_INVENTORY": "inventory",
     "TABLE_GRADING": "grading",
     "TABLE_SESSIONS": "sessions",
+    "TABLE_PRICE_HISTORY": "price_history",
     "COGNITO_DOMAIN": "pokemanager-123.auth.us-east-1.amazoncognito.com",
     "COGNITO_CLIENT_ID": "client",
     "COGNITO_USER_POOL_ID": "us-east-1_abc",

@@ -15,6 +15,7 @@ class Settings:
     table_inventory: str
     table_grading: str
     table_sessions: str
+    table_price_history: str
     cognito_domain: str
     cognito_client_id: str
     cognito_user_pool_id: str
