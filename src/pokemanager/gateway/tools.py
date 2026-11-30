@@ -73,7 +73,11 @@ def get_inventory(c: ToolCtx, a: dict) -> dict:
     if a.get("set_id"):
         rows = [r for r in rows if r["set_id"] == a["set_id"]]
     rows.sort(key=lambda r: r["raw_cents"] or 0, reverse=True)
-    return {"ok": True, "count": len(rows), "total_cents": total, "items": rows[:50]}
+    names = {i.item_id: (cards.get(i.card_id).name if cards.get(i.card_id) else i.card_id) for i in items}
+    checks = [{"item_id": iid, "name": names.get(iid, iid), "est_gain_cents": int(res["est_gain_cents"]),
+               "worth_it": bool(res["worth_it"])}
+              for iid, res in sorted(repos.grading.results(a["user_sub"]).items()) if iid in names]
+    return {"ok": True, "count": len(rows), "total_cents": total, "items": rows[:50], "grading_checks": checks}
 
 
 def get_prices(c: ToolCtx, a: dict) -> dict:
@@ -104,7 +108,8 @@ def search_marketplace(c: ToolCtx, a: dict) -> dict:
     for l in listings:
         card = cards.get(l["card_id"])
         name = card.name if card else l["card_id"]
-        if q and q not in name.casefold() and q not in (card.set_name.casefold() if card else ""):
+        if q and q not in name.casefold() and q not in (card.set_name.casefold() if card else "") \
+                and q != l["listing_id"].casefold():
             continue
         rows.append({"listing_id": l["listing_id"], "card_id": l["card_id"], "name": name,
                      "set": card.set_name if card else None, "price_cents": l["price_cents"],
@@ -115,7 +120,7 @@ def search_marketplace(c: ToolCtx, a: dict) -> dict:
         p = prices.get(r["card_id"])
         r["market_cents"] = p.raw_cents if p else None
     rows.sort(key=lambda r: r["price_cents"])
-    return {"ok": True, "listings": rows[:20]}
+    return {"ok": True, "listings": rows[:40]}
 
 
 def buy_listing(c: ToolCtx, a: dict) -> dict:

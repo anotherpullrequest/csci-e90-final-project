@@ -38,3 +38,8 @@ def test_tool_use_names_recorded():
                                                                     "input": {}}}]}}
     assert ui_events(ev, names) == []
     assert names == {"t9": "Shop___get_orders"}
+
+
+def test_prompt_lets_policy_decide():
+    p = system_prompt("frank")
+    assert "don't refuse" in p.lower() and "policy decides" in p.lower()

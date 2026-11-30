@@ -301,6 +301,11 @@ class GradingRepo(_Repo):
         res = d.get("result")
         return _estimate(d["estimate"]), (GradingResult(**{**res, "worth_it": bool(res["worth_it"])}) if res else None)
 
+    def results(self, user_sub: str) -> dict[str, dict]:
+        """item_id -> stored GradingResult fields, for rows that have a result."""
+        rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
+        return {r["item_id"]: r["result"] for r in map(from_ddb, rows) if r.get("result")}
+
 
 class SessionsRepo(_Repo):
     def create(self, data: dict, ttl_seconds: int = 28800) -> str:

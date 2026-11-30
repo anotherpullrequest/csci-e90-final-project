@@ -122,3 +122,18 @@ def test_get_orders(env):
 
 def test_guide_fallback(env):
     assert "PSA" in call("search_grading_guide", {"query": "PSA 9"})["text"]
+
+
+def test_get_inventory_lists_grading_checks(env):
+    env.grading.put("frank", "f1", estimate({9: 1.0}), GradingResult(30000, 24000, 2500, 1000, 2500, True))
+    r = call("get_inventory", {"user_sub": "frank"})
+    assert r["grading_checks"] == [{"item_id": "f1", "name": "Charizard ex", "est_gain_cents": 2500,
+                                    "worth_it": True}]
+
+
+def test_search_marketplace_matches_listing_id_and_returns_more(env):
+    for i in range(30):
+        env.listings.put({"listing_id": f"L-{i:03d}", "card_id": "c1", "price_cents": 100 + i, "seller_verified": True})
+    env.listings.put({"listing_id": "L-FAIR150", "card_id": "c2", "price_cents": 15000, "seller_verified": True})
+    assert [l["listing_id"] for l in call("search_marketplace", {"query": "L-FAIR150"})["listings"]] == ["L-FAIR150"]
+    assert len(call("search_marketplace", {})["listings"]) == 32
