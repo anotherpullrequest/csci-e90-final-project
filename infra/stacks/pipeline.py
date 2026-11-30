@@ -5,6 +5,8 @@ from aws_cdk import aws_events as events
 from aws_cdk import aws_events_targets as targets
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_scheduler as scheduler
+from aws_cdk import aws_scheduler_targets as scheduler_targets
 from aws_cdk import aws_stepfunctions as sfn
 from aws_cdk import aws_stepfunctions_tasks as tasks
 from aws_cdk.aws_ecr_assets import Platform
@@ -31,12 +33,14 @@ class PipelineStack(cdk.Stack):
         if kb_id:
             env["KB_ID"] = kb_id
 
+        def image(handler: str) -> lambda_.DockerImageCode:
+            return lambda_.DockerImageCode.from_image_asset(
+                ROOT, file="docker/lambda.Dockerfile", cmd=[f"{HANDLERS}.{handler}"], platform=Platform.LINUX_ARM64,
+                exclude=ASSET_EXCLUDES)
+
         def fn(name: str, handler: str) -> lambda_.DockerImageFunction:
             f = lambda_.DockerImageFunction(
-                self, name,
-                code=lambda_.DockerImageCode.from_image_asset(
-                    ROOT, file="docker/lambda.Dockerfile", cmd=[f"{HANDLERS}.{handler}"], platform=Platform.LINUX_ARM64,
-                    exclude=ASSET_EXCLUDES),
+                self, name, code=image(handler),
                 architecture=lambda_.Architecture.ARM_64, memory_size=1024, timeout=cdk.Duration.seconds(120),
                 environment=env)
             for name in ("catalog", "prices"):
@@ -71,3 +75,17 @@ class PipelineStack(cdk.Stack):
             source=["aws.s3"], detail_type=["Object Created"],
             detail={"bucket": {"name": [photos_bucket.bucket_name]}, "object": {"key": [{"suffix": "manifest.json"}]}}),
             targets=[targets.SfnStateMachine(self.state_machine)])
+
+        # Daily market-price refresh: TCGdex -> price_history + prices.raw_cents. Only the three price tables.
+        refresh = lambda_.DockerImageFunction(
+            self, "RefreshPrices", code=image("refresh_prices_handler"),
+            architecture=lambda_.Architecture.ARM_64, memory_size=512, timeout=cdk.Duration.minutes(5),
+            environment=env)
+        tables["catalog"].grant_read_data(refresh)
+        tables["prices"].grant_read_write_data(refresh)
+        tables["price_history"].grant_read_write_data(refresh)
+        scheduler.Schedule(self, "DailyPriceRefresh",
+                           schedule=scheduler.ScheduleExpression.cron(minute="0", hour="6"),
+                           target=scheduler_targets.LambdaInvoke(refresh),
+                           description="Record TCGplayer market prices daily")
+        self.refresh_function = refresh

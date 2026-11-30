@@ -30,6 +30,21 @@ def grade_handler(event, ctx):
     return {"user_sub": event["user_sub"], "upload_id": event["upload_id"], "status": "ready"}
 
 
+def refresh_prices_handler(event, ctx):
+    """Scheduled daily: record today's (UTC) market price for every catalog card. Logs counts only."""
+    from datetime import UTC, datetime
+
+    import httpx
+
+    from pokemanager.prices.refresh import refresh_prices
+
+    today = datetime.now(UTC).date().isoformat()
+    with httpx.Client() as client:
+        counts = refresh_prices(_deps().repos, client, today)
+    log.info("refresh day=%s %s", today, counts)
+    return {"day": today, **counts}
+
+
 def _readable(cause: str) -> str:
     try:
         data = json.loads(cause)

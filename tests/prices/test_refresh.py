@@ -1,0 +1,69 @@
+from collections import Counter
+
+import httpx
+import pytest
+
+from pokemanager.models import CardPrices, CatalogCard
+from pokemanager.prices.refresh import RefreshError, refresh_prices
+
+TODAY = "2026-11-30"
+
+
+def cards(repos, *ids):
+    repos.catalog.put_many([CatalogCard(i, i, "s", "Set", i, 3, None) for i in ids])
+
+
+def client(routes: dict, hits: Counter):
+    """routes: card_id -> response factory (price float, None for no pricing, or an int status)."""
+    def h(req):
+        cid = req.url.path.rsplit("/", 1)[-1]
+        hits[cid] += 1
+        r = routes[cid]
+        if isinstance(r, int):
+            return httpx.Response(r)
+        body = {} if r is None else {"pricing": {"tcgplayer": {"holofoil": {"marketPrice": r}}}}
+        return httpx.Response(200, json=body)
+    return httpx.Client(transport=httpx.MockTransport(h))
+
+
+def test_refresh_writes_point_and_raw_keeps_psa(repos):
+    cards(repos, "A", "B", "C")
+    repos.prices.put(CardPrices("A", 100, {9: 30000}))
+    counts = refresh_prices(repos, client({"A": 281.26, "B": 1.0, "C": None}, Counter()), TODAY)
+    h = repos.price_history.get("A")
+    assert h.points == {TODAY: 28126} and h.variant == "holofoil"
+    assert repos.prices.get("A") == CardPrices("A", 28126, {9: 30000})
+    assert counts == {"fetched": 3, "priced": 2, "unpriced": 1, "failed": 0}
+
+
+def test_unpriced_card_is_skipped(repos):
+    cards(repos, "C")
+    counts = refresh_prices(repos, client({"C": None}, Counter()), TODAY)
+    assert repos.price_history.get("C") is None and repos.prices.get("C") is None and counts["unpriced"] == 1
+
+
+def test_404_card_is_unpriced_not_failed(repos):
+    cards(repos, "A", "Z")
+    counts = refresh_prices(repos, client({"A": 2.0, "Z": 404}, Counter()), TODAY)
+    assert counts == {"fetched": 2, "priced": 1, "unpriced": 1, "failed": 0}
+
+
+def test_one_failure_does_not_fail_run(repos):
+    cards(repos, "A", "B", "X")
+    hits = Counter()
+    counts = refresh_prices(repos, client({"A": 2.0, "B": 3.0, "X": 500}, hits), TODAY)
+    assert counts["failed"] == 1 and counts["priced"] == 2 and hits["X"] == 2
+    assert repos.price_history.get("B").points == {TODAY: 300}
+
+
+def test_all_failures_raise(repos):
+    cards(repos, "X", "Y")
+    with pytest.raises(RefreshError):
+        refresh_prices(repos, client({"X": 500, "Y": 503}, Counter()), TODAY)
+
+
+def test_refresh_twice_same_day_overwrites(repos):
+    cards(repos, "A")
+    refresh_prices(repos, client({"A": 1.0}, Counter()), TODAY)
+    refresh_prices(repos, client({"A": 2.0}, Counter()), TODAY)
+    assert repos.price_history.get("A").points == {TODAY: 200}

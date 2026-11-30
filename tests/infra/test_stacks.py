@@ -17,13 +17,48 @@ def test_state_machine_has_catch_to_markfailed(templates):
     assert "MarkFailed" in definition and "States.ALL" in definition and "Identify" in definition and "Grade" in definition
 
 
-def test_three_pipeline_functions_with_handlers(templates):
+PHOTO_HANDLERS = ["pokemanager.pipeline.handlers.fail_handler", "pokemanager.pipeline.handlers.grade_handler",
+                  "pokemanager.pipeline.handlers.identify_handler"]
+REFRESH = "pokemanager.pipeline.handlers.refresh_prices_handler"
+
+
+def _image_fns(templates):
     fns = templates.pipeline.find_resources("AWS::Lambda::Function", {"Properties": {"PackageType": "Image"}})
-    cmds = sorted(f["Properties"]["ImageConfig"]["Command"][0] for f in fns.values())
-    assert cmds == ["pokemanager.pipeline.handlers.fail_handler", "pokemanager.pipeline.handlers.grade_handler",
-                    "pokemanager.pipeline.handlers.identify_handler"]
-    for f in fns.values():
-        assert f["Properties"]["MemorySize"] == 1024 and f["Properties"]["Timeout"] == 120
+    return {f["Properties"]["ImageConfig"]["Command"][0]: (lid, f) for lid, f in fns.items()}
+
+
+def test_three_pipeline_functions_with_handlers(templates):
+    fns = _image_fns(templates)
+    assert sorted(fns) == sorted(PHOTO_HANDLERS + [REFRESH])
+    for cmd in PHOTO_HANDLERS:
+        props = fns[cmd][1]["Properties"]
+        assert props["MemorySize"] == 1024 and props["Timeout"] == 120
+
+
+def test_refresh_function_sizing(templates):
+    props = _image_fns(templates)[REFRESH][1]["Properties"]
+    assert props["MemorySize"] == 512 and props["Timeout"] == 300
+
+
+def test_daily_price_refresh_schedule(templates):
+    lid = _image_fns(templates)[REFRESH][0]
+    templates.pipeline.has_resource_properties("AWS::Scheduler::Schedule", {
+        "ScheduleExpression": "cron(0 6 * * ? *)", "FlexibleTimeWindow": {"Mode": "OFF"},
+        "Target": Match.object_like({"Arn": {"Fn::GetAtt": [lid, "Arn"]}})})
+
+
+def test_refresh_iam_only_three_tables(templates):
+    role = _image_fns(templates)[REFRESH][1]["Properties"]["Role"]["Fn::GetAtt"][0]
+    policies = [p for p in templates.pipeline.find_resources("AWS::IAM::Policy").values()
+                if {"Ref": role} in p["Properties"]["Roles"]]
+    text = json.dumps(policies)
+    assert policies and all(t in text for t in ("CatalogTable", "PricesTable", "PriceHistoryTable"))
+    for forbidden in ("UploadsTable", "GradingTable", "InventoryTable", "SessionsTable", "bedrock", "Photos"):
+        assert forbidden not in text
+
+
+def test_web_role_can_read_price_history(templates):
+    assert "PriceHistoryTable" in json.dumps(templates.web.find_resources("AWS::IAM::Policy"))
 
 
 def test_pipeline_can_invoke_bedrock(templates):
