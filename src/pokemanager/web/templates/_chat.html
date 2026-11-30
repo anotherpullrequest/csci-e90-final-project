@@ -1,0 +1,42 @@
+<aside id="chat-panel" class="chat" aria-label="Assistant">
+  <button type="button" class="chat-toggle" id="chat-toggle" aria-expanded="false">Assistant</button>
+  <div class="chat-body" hidden>
+    <div class="chat-head"><strong>Assistant</strong>
+      <button type="button" class="linkish" hx-post="/chat/new" hx-target="#chat-log" hx-swap="innerHTML">New chat</button></div>
+    <div id="chat-log" class="chat-log" aria-live="polite"><p class="muted">Ask about your collection, grading, the marketplace or your Shop orders.</p></div>
+    <form id="chat-form" class="chat-form" hx-post="/chat" hx-target="#chat-log" hx-swap="beforeend"
+          hx-on::after-request="this.reset()">
+      <input name="message" maxlength="2000" autocomplete="off" placeholder="Message the assistant" required>
+      <button class="btn" type="submit">Send</button>
+    </form>
+  </div>
+</aside>
+<script>
+(function () {
+  var panel = document.getElementById("chat-panel"), body = panel.querySelector(".chat-body"),
+      toggle = document.getElementById("chat-toggle"), log = document.getElementById("chat-log");
+  function setOpen(open) {
+    body.hidden = !open; toggle.setAttribute("aria-expanded", String(open)); panel.classList.toggle("open", open);
+    try { localStorage.setItem("pm-chat-open", open ? "1" : "0"); } catch (e) {}
+  }
+  var saved = null; try { saved = localStorage.getItem("pm-chat-open"); } catch (e) {}
+  setOpen(saved === "1");
+  toggle.addEventListener("click", function () { setOpen(body.hidden); });
+  function stream(el) {
+    var url = el.getAttribute("data-stream"); el.removeAttribute("data-stream");
+    var text = document.createElement("div"); text.className = "bot-text"; var started = false;
+    var es = new EventSource(url);
+    function clearSpin() { if (!started) { el.innerHTML = ""; el.appendChild(text); started = true; } }
+    es.addEventListener("text", function (ev) { clearSpin(); text.textContent += JSON.parse(ev.data);
+      log.scrollTop = log.scrollHeight; });
+    es.addEventListener("html", function (ev) { clearSpin(); var d = document.createElement("div");
+      d.innerHTML = ev.data; el.appendChild(d); if (window.htmx) htmx.process(d); text = document.createElement("div");
+      text.className = "bot-text"; el.appendChild(text); log.scrollTop = log.scrollHeight; });
+    es.addEventListener("done", function () { clearSpin(); es.close(); });
+    es.onerror = function () { es.close(); if (!started) { el.textContent = "The assistant is unavailable right now"; } };
+  }
+  document.body.addEventListener("htmx:afterSwap", function () {
+    log.querySelectorAll("[data-stream]").forEach(stream);
+  });
+})();
+</script>
