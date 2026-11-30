@@ -67,3 +67,31 @@ def test_refresh_twice_same_day_overwrites(repos):
     refresh_prices(repos, client({"A": 1.0}, Counter()), TODAY)
     refresh_prices(repos, client({"A": 2.0}, Counter()), TODAY)
     assert repos.price_history.get("A").points == {TODAY: 200}
+
+
+def test_non_json_or_odd_body_is_a_card_failure_not_a_crash(repos):
+    cards(repos, "A", "J", "L")
+
+    def h(req):
+        cid = req.url.path.rsplit("/", 1)[-1]
+        if cid == "J":
+            return httpx.Response(200, text="<html>oops</html>")
+        if cid == "L":
+            return httpx.Response(200, json=[1, 2])
+        return httpx.Response(200, json={"pricing": {"tcgplayer": {"normal": {"marketPrice": 1.0}}}})
+    counts = refresh_prices(repos, httpx.Client(transport=httpx.MockTransport(h)), TODAY)
+    assert counts == {"fetched": 3, "priced": 1, "unpriced": 0, "failed": 2}
+
+
+def test_repo_writes_happen_on_the_calling_thread(repos):
+    import threading
+    cards(repos, "A", "B", "C", "D")
+    threads = set()
+    real_put = repos.price_history.put_point
+
+    def spy(*a, **k):
+        threads.add(threading.get_ident())
+        return real_put(*a, **k)
+    repos.price_history.put_point = spy
+    refresh_prices(repos, client({"A": 1.0, "B": 2.0, "C": 3.0, "D": 4.0}, Counter()), TODAY)
+    assert threads == {threading.get_ident()}

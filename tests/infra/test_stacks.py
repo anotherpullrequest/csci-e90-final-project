@@ -40,6 +40,12 @@ def test_refresh_function_sizing(templates):
     assert props["MemorySize"] == 512 and props["Timeout"] == 300
 
 
+def test_refresh_is_not_retried_by_lambda(templates):
+    lid = _image_fns(templates)[REFRESH][0]
+    templates.pipeline.has_resource_properties("AWS::Lambda::EventInvokeConfig", {
+        "FunctionName": {"Ref": lid}, "MaximumRetryAttempts": 0})
+
+
 def test_daily_price_refresh_schedule(templates):
     lid = _image_fns(templates)[REFRESH][0]
     templates.pipeline.has_resource_properties("AWS::Scheduler::Schedule", {
