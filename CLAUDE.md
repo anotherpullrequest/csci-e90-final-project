@@ -8,6 +8,7 @@ PokeManager, the CSCI E-90 final project: a Pokémon card collection manager. It
 - Design: `docs/superpowers/specs/2026-11-27-pokemanager-design.md`
 - Plans: `docs/superpowers/plans/`
 - Spike findings: `docs/superpowers/spikes/2026-11-findings.md`
+- Plan 1 (layers 1–2) and Plan 1b (collection value chart: `price_history` table, daily TCGdex refresh Lambda, Chart.js charts, Frank's 100 seeded cards) are built; Plan 2 (assistant, Gateway, Cedar) is next.
 
 Layout:
 - `src/pokemanager/`: domain logic, repos, pipeline and the FastAPI web app.
