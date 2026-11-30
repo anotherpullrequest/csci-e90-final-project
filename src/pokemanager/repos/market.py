@@ -209,7 +209,9 @@ class DecisionsRepo(_Repo):
 
     def record(self, row: dict) -> None:
         ts = int(row.get("ts") or time.time())
-        item = {**row, "ts": ts, "pk": f"user#{row['user_sub']}", "sk": f"{ts:012d}#{row.get('call_id', '')}"}
+        # time.time_ns() keeps insertion order within a second; the random tail makes collisions impossible.
+        item = {**row, "ts": ts, "pk": f"user#{row['user_sub']}",
+                "sk": f"{ts:012d}#{time.time_ns():020d}#{uuid.uuid4().hex[:6]}"}
         if not item.get("session_id"):
             item["session_id"] = "none"
         self.table.put_item(Item=to_ddb(item))

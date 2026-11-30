@@ -76,3 +76,10 @@ def test_stash_pop_once(repos):
     repos.decisions.stash("s1#1", {"tool": "buy_listing"}, NOW)
     assert repos.decisions.pop_stash("s1#1") == {"tool": "buy_listing"}
     assert repos.decisions.pop_stash("s1#1") is None
+
+
+def test_decisions_same_second_same_call_id_both_kept_in_order(repos):
+    for tool in ("get_orders", "buy_listing"):
+        repos.decisions.record({"user_sub": "u1", "session_id": "s1", "ts": NOW, "call_id": "1", "tool": tool,
+                                "decision": "allow"})
+    assert [r["tool"] for r in repos.decisions.session("u1", "s1")] == ["get_orders", "buy_listing"]

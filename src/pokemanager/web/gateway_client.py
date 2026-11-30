@@ -1,6 +1,7 @@
 """Call Gateway tools directly with the user's token (Confirm clicks, grading and return buttons)."""
 import json
 import re
+import secrets
 from dataclasses import dataclass, field
 
 import httpx
@@ -60,7 +61,7 @@ class GatewayClient:
         self.url, self.http = url, http
 
     async def call_tool(self, token: str, session_id: str, tool: str, args: dict, source: str) -> ToolOutcome:
-        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        body = {"jsonrpc": "2.0", "id": secrets.randbelow(2**31), "method": "tools/call",
                 "params": {"name": f"{TOOLS[tool]}___{tool}", "arguments": args}}
         headers = {"Authorization": f"Bearer {token}", "X-Pm-Session": session_id, "X-Pm-Source": source,
                    "Accept": "application/json, text/event-stream", "Content-Type": "application/json"}

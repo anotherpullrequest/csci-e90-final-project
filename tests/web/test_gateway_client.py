@@ -94,3 +94,15 @@ def test_deny_with_several_policies():
             "confirm_large_purchase-3qho96g6wk]"}}
     out = parse_tool_response(body)
     assert out.decision == "deny" and out.rule == "over_budget" and out.rules == ["over_budget", "confirm_large_purchase"]
+
+
+def test_each_call_has_unique_rpc_id():
+    ids = []
+
+    def h(req):
+        ids.append(json.loads(req.content)["id"])
+        return httpx.Response(200, json=ok({"ok": True}))
+    g = gw(h)
+    run(g.call_tool("t", "s", "get_orders", {}, "button"))
+    run(g.call_tool("t", "s", "get_orders", {}, "button"))
+    assert ids[0] != ids[1]
