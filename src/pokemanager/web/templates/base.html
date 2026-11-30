@@ -35,6 +35,9 @@
     td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
     td.num { text-align:right; font-variant-numeric:tabular-nums; }
     .good { color:var(--good); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+    tr.diff td { background:color-mix(in srgb, var(--bad) 15%, transparent); }
+    .badge { padding:2px 10px; border-radius:999px; font-size:.85em; border:1px solid var(--line); }
+    .badge.allow { color:var(--good); } .badge.deny { color:var(--bad); } .badge.error { color:var(--muted); }
     .chip { display:inline-block; font-size:.8em; padding:1px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); }
     .chat { position:fixed; right:16px; bottom:16px; z-index:20; max-width:calc(100vw - 32px); }
     .chat-toggle { background:var(--accent); color:var(--on-accent); border:0; border-radius:999px; padding:10px 16px; font:inherit; cursor:pointer; float:right; }

@@ -1,0 +1,16 @@
+{% extends "_bare.html" if partial else "base.html" %}
+{% block title %}{{ email }} · Agent activity{% endblock %}
+{% block content %}
+<div id="activity" hx-get="{{ refresh_url }}" hx-trigger="every 5s" hx-select="#activity" hx-swap="outerHTML">
+<p><a href="/admin/activity">← All users</a></p>
+<h1>{{ email }}</h1>
+<table class="panel">
+  <tr><th>Session</th><th>Started (UTC)</th><th>Last call</th><th class="num">Calls</th><th class="num">Denies</th></tr>
+  {% for s in sessions %}
+  <tr><td><a href="/admin/activity/{{ sub }}/{{ s.session_id }}">{{ s.session_id[:14] }}…</a></td>
+      <td>{{ s.started | int | datetime }}</td><td>{{ s.last | int | datetime }}</td>
+      <td class="num">{{ s.calls }}</td><td class="num bad">{{ s.denies }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No sessions.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}
