@@ -74,3 +74,11 @@ def test_confirm_sets_chat_note(actions):
     cid = pending(actions.repos)
     actions.post(f"/confirmations/{cid}")
     assert actions.store["chat_note"] == "User confirmed: buy_listing listing_id=L-FAIR150 for $150.00 → allow"
+
+
+def test_expired_session_htmx_gets_hx_redirect(app, client_no_auth):
+    from pokemanager.models import User
+    from pokemanager.web.auth import current_user
+    app.dependency_overrides[current_user] = lambda: User("ash", "a@x", "collector")
+    r = client_no_auth.post("/items/x/grade", headers={"HX-Request": "true"}, follow_redirects=False)
+    assert r.status_code == 200 and r.headers["HX-Redirect"] == "/login"

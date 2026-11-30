@@ -6,7 +6,7 @@ from fastapi import HTTPException, Request
 
 from pokemanager.web.auth import COOKIE
 
-REFRESH_MARGIN = 60
+REFRESH_MARGIN = 300  # longer than a Runtime turn (120 s), which reuses one token for every tool call
 
 
 async def refresh_if_needed(data: dict, settings, http: httpx.AsyncClient, now: int) -> dict | None:
@@ -22,18 +22,24 @@ async def refresh_if_needed(data: dict, settings, http: httpx.AsyncClient, now: 
             "expires_at": now + int(tok.get("expires_in", 3600))}
 
 
+def _to_login(request: Request) -> HTTPException:
+    if request.headers.get("HX-Request") == "true":  # htmx would swap the login page into the button
+        return HTTPException(status_code=200, headers={"HX-Redirect": "/login"})
+    return HTTPException(status_code=303, headers={"Location": "/login"})
+
+
 async def access_token(request: Request) -> str:
     """FastAPI dependency: a valid access token for the session's user."""
     deps = request.app.state.deps
     sid = request.cookies.get(COOKIE, "")
     data = deps.repos.sessions.get(sid)
     if not data or not data.get("access_token"):
-        raise HTTPException(status_code=303, headers={"Location": "/login"})
+        raise _to_login(request)
     try:
         async with httpx.AsyncClient() as http:
             new = await refresh_if_needed(data, request.app.state.settings, http, int(time.time()))
     except httpx.HTTPError:
-        raise HTTPException(status_code=303, headers={"Location": "/login"}) from None
+        raise _to_login(request) from None
     if new:
         deps.repos.sessions.update(sid, new)
         data = new

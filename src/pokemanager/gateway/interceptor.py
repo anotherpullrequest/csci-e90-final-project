@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from pokemanager.gateway.facts import agent_inputs, load_facts
+from pokemanager.gateway.facts import AGENT_INPUTS, load_facts
 from pokemanager.gateway.jwt_verify import role_from_claims, verify_access_token
 from pokemanager.gateway.rules import CONFIRM_RULES, rules_matched
 
@@ -122,7 +122,10 @@ def _request(ctx: Ctx, req: dict) -> dict:
         rewritten = load_facts(tool, raw, sub, role, ctx.repos, today, now)
         params["arguments"] = rewritten
         ctx.repos.decisions.stash(_call_key(headers, body.get("id")), {
-            "user_sub": sub, "tool": tool, "agent_inputs": agent_inputs(tool, raw), "facts": rewritten,
+            # Normalized inputs (as load_facts saw them), so a confirmation's key matches what consume() builds.
+            "user_sub": sub, "tool": tool, "facts": rewritten,
+            "agent_inputs": {k: rewritten[k] for k in AGENT_INPUTS.get(tool, ()) if k in rewritten},
+            "raw_inputs": {k: raw[k] for k in AGENT_INPUTS.get(tool, ()) if k in raw},
             "t0": time.time()}, now)
     return {"interceptorOutputVersion": "1.0", "mcp": {"transformedGatewayRequest": {"body": body}}}
 

@@ -106,3 +106,8 @@ def test_each_call_has_unique_rpc_id():
     run(g.call_tool("t", "s", "get_orders", {}, "button"))
     run(g.call_tool("t", "s", "get_orders", {}, "button"))
     assert ids[0] != ids[1]
+
+
+def test_refresh_margin_covers_a_long_turn():
+    from pokemanager.web.tokens import REFRESH_MARGIN
+    assert REFRESH_MARGIN >= 300

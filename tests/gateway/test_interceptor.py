@@ -155,3 +155,18 @@ def test_parse_decision_lists_several_policies():
             "confirm_large_purchase-3qho96g6wk, over_budget-vzu13hteuc]"}}
     assert interceptor.parse_decision(body) == ("deny", "over_market_price")
     assert interceptor.denied_rules(body) == ["over_market_price", "confirm_large_purchase", "over_budget"]
+
+
+def test_confirmation_args_are_normalized(env, make_token):
+    from pokemanager.models import InventoryItem
+    env.prices.put(CardPrices("c5", 60000, {10: 60000}))
+    env.inventory.add(InventoryItem("frank", "slab", "c5", None, None, "2026-11-01", grade="PSA 10"))
+    t = make_token()
+    e = req_event(t, tool="Collection___list_for_sale", args={"item_id": "slab", "ask_cents": "60000"})
+    interceptor.handler(e, None)
+    r = resp_event(t, deny_body("confirm_graded_listing"))
+    r["mcp"]["gatewayRequest"]["body"]["params"]["name"] = "Collection___list_for_sale"
+    out = interceptor.handler(r, None)
+    import re
+    cid = re.search(r"\[confirm:([0-9a-f-]+):", out["mcp"]["transformedGatewayResponse"]["body"]["error"]["message"]).group(1)
+    assert env.pending_confirmations.get(cid)["args"] == {"item_id": "slab", "ask_cents": 60000}

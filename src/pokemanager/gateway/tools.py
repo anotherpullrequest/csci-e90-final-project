@@ -191,8 +191,9 @@ def return_order(c: ToolCtx, a: dict) -> dict:
     if (today - date.fromisoformat(order["ordered_at"])).days > 30 or item.get("returned"):
         return _backstop("return_order", a, "window")
     refund = int(item["price_cents"])
-    repos.returns.add(a["user_sub"], {"order_id": order["order_id"], "item_id": item["item_id"],
-                                      "reason": a["reason"], "refund_cents": refund, "created_at": now})
+    if repos.returns.add(a["user_sub"], {"order_id": order["order_id"], "item_id": item["item_id"],
+                                         "reason": a["reason"], "refund_cents": refund, "created_at": now}) is None:
+        return {"ok": False, "error": "already returned"}  # the conditional write stops a double refund
     repos.wallets.credit(a["user_sub"], month_of(now), refund)
     repos.shop_orders.mark_returned(a["user_sub"], order["order_id"], item["item_id"])
     if item.get("inventory_item_id"):

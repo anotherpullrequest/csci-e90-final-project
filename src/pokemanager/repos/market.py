@@ -143,10 +143,13 @@ class ShopOrdersRepo(_UserRows):
 class ReturnsRepo(_UserRows):
     sk = "return_id"
 
-    def add(self, user_sub: str, d: dict) -> str:
-        rid = _new_id("RT")
-        self.table.put_item(Item=to_ddb({**d, "user_sub": user_sub, "return_id": rid}))
-        return rid
+    def add(self, user_sub: str, d: dict) -> str | None:
+        """One return per order item: the id is order#item and the write is conditional. None if already returned."""
+        rid = f"{d['order_id']}#{d['item_id']}"
+        ok = _conditional(lambda: self.table.put_item(
+            Item=to_ddb({**d, "user_sub": user_sub, "return_id": rid}),
+            ConditionExpression=Attr("return_id").not_exists()))
+        return rid if ok else None
 
 
 def _args_key(args: dict) -> str:

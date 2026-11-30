@@ -137,3 +137,14 @@ def test_search_marketplace_matches_listing_id_and_returns_more(env):
     env.listings.put({"listing_id": "L-FAIR150", "card_id": "c2", "price_cents": 15000, "seller_verified": True})
     assert [l["listing_id"] for l in call("search_marketplace", {"query": "L-FAIR150"})["listings"]] == ["L-FAIR150"]
     assert len(call("search_marketplace", {})["listings"]) == 32
+
+
+def test_return_twice_credits_once(env):
+    env.shop_orders.put({"user_sub": "frank", "order_id": "SO-1", "ordered_at": "2026-11-25", "items": [
+        {"item_id": "i1", "price_cents": 3000, "returned": False}]})
+    args = {"order_id": "SO-1", "item_id": "i1", "reason": "changed_mind", "user_sub": "frank"}
+    order = env.shop_orders.find("SO-1")
+    env.shop_orders.find = lambda oid: order  # both calls read the order before either writes (the race)
+    assert call("return_order", args)["ok"] is True
+    assert call("return_order", args)["ok"] is False
+    assert env.wallets.budget_left("frank", "2026-11") == 53000 and len(env.returns.list("frank")) == 1
