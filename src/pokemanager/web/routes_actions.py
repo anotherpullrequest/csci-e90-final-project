@@ -57,3 +57,32 @@ async def confirm(confirmation_id: str, request: Request, user: User = Depends(c
     ids = " ".join(f"{k}={v}" for k, v in args.items() if k != "ask_cents")
     store.set("chat_note", f"User confirmed: {tool} {ids} for {money(amount)} → {out.decision}")
     return HTMLResponse(outcome_html(tool, args, out, amount))
+
+
+REASONS = [("changed_mind", "Changed my mind"), ("shipping_damage", "Damaged in shipping"),
+           ("unexpected_damage", "Damage I didn't expect"), ("wrong_item", "Wrong item"), ("defective", "Defective")]
+
+
+@router.get("/orders", response_class=HTMLResponse)
+def orders_page(request: Request, user: User = Depends(current_user)):
+    orders = request.app.state.deps.repos.shop_orders.list(user.sub)
+    return request.app.state.templates.TemplateResponse(request, "orders.html", {
+        "user": user, "orders": orders, "reasons": REASONS})
+
+
+@router.post("/orders/{order_id}/{item_id}/return", response_class=HTMLResponse, dependencies=[Depends(same_origin)])
+async def return_item(order_id: str, item_id: str, request: Request, user: User = Depends(current_user),
+                      token: str = Depends(access_token), store: DictStore = Depends(chat_store),
+                      gateway: GatewayClient = Depends(get_gateway)):
+    form = await request.form()
+    args = {"order_id": order_id, "item_id": item_id, "reason": str(form.get("reason", ""))}
+    out = await gateway.call_tool(token, chat_session_id(store), "return_order", args, "button")
+    return HTMLResponse(outcome_html("return_order", args, out))
+
+
+@router.post("/items/{item_id}/grade", response_class=HTMLResponse, dependencies=[Depends(same_origin)])
+async def grade_item(item_id: str, user: User = Depends(current_user), token: str = Depends(access_token),
+                     store: DictStore = Depends(chat_store), gateway: GatewayClient = Depends(get_gateway)):
+    args = {"item_id": item_id}
+    out = await gateway.call_tool(token, chat_session_id(store), "submit_grading", args, "button")
+    return HTMLResponse(outcome_html("submit_grading", args, out))

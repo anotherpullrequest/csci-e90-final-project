@@ -42,12 +42,19 @@
       {% else %}
       <p class="muted">No price data — can't judge.</p>
       {% endif %}
-      <button class="btn" type="button" disabled>Submit for grading</button>
-      <span class="muted">via assistant (coming in Plan 2)</span>
     </div>
     {% else %}
     <div class="panel muted">No grading estimate for this card.</div>
     {% endif %}
+    <div class="panel">
+      {% if item.at_grader %}<span class="chip">At grader</span>
+      {% else %}
+      <form hx-post="/items/{{ item.item_id }}/grade" hx-swap="outerHTML">
+        <button class="btn" type="submit">Submit for grading</button>
+        <span class="muted">Checked by the same policy as the assistant.</span>
+      </form>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% endblock %}
