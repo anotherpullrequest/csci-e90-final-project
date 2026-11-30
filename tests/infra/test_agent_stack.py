@@ -9,9 +9,10 @@ def test_four_targets(templates):
     assert names == ["Collection", "Grading", "Market", "Shop"]
 
 
-def test_sixteen_policies_named(templates):
+def test_policies_named(templates):
     pols = templates.agent.find_resources("AWS::BedrockAgentCore::Policy")
     assert sorted(p["Properties"]["Name"] for p in pols.values()) == sorted(["collector_tools", *RULE_NAMES])
+    assert {p["Properties"]["ValidationMode"] for p in pols.values()} == {"FAIL_ON_ANY_FINDINGS"}
 
 
 def test_interceptor_both_phases(templates):

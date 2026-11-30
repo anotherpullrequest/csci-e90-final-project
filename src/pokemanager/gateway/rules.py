@@ -1,6 +1,9 @@
 """The Cedar rules, written once: Cedar policy text for the Policy engine and a Python mirror for the admin page.
 
-Every forbid also fires when a fact it reads is missing, so a gap in the interceptor fails closed.
+The Policy engine type-checks policies against the tool schemas, where the trusted facts are optional attributes. So
+every rule reads its facts only behind `context.input has x && ...` (the `!(has x) || ...` form fails validation, and a
+policy that fails validation denies every call). A separate `missing_facts` forbid denies any action call whose facts
+are absent, so a gap in the interceptor still fails closed.
 """
 from dataclasses import dataclass
 from typing import Callable
@@ -68,7 +71,12 @@ RULES: list[Rule] = [
     Rule("refund_limit", ("return_order",), ("item_price_cents",),
          "context.input.item_price_cents > 20000", lambda f: f["item_price_cents"] > 20000),
 ]
-RULE_NAMES = [r.name for r in RULES]
+# Facts each tool's rules read: missing_facts denies the call if any is absent.
+REQUIRED_FACTS: dict[str, tuple[str, ...]] = {}
+for _r in RULES:
+    for _t in _r.tools:
+        REQUIRED_FACTS[_t] = tuple(dict.fromkeys(REQUIRED_FACTS.get(_t, ()) + _r.fields))
+RULE_NAMES = [r.name for r in RULES] + ["missing_facts"]
 
 
 def kebab(name: str | None) -> str:
@@ -81,12 +89,9 @@ def action_name(tool: str) -> str:
 
 def rules_matched(tool: str, f: dict) -> list[str]:
     """Names of every forbid that matches these facts (a missing fact counts as a match)."""
-    out = []
-    for r in RULES:
-        if tool not in r.tools:
-            continue
-        if any(k not in f for k in r.fields) or r.check(f):
-            out.append(r.name)
+    out = [r.name for r in RULES if tool in r.tools and all(k in f for k in r.fields) and r.check(f)]
+    if any(k not in f for k in REQUIRED_FACTS.get(tool, ())):
+        out.append("missing_facts")
     return out
 
 
@@ -99,6 +104,12 @@ def cedar_policies(gateway_arn: str) -> dict[str, str]:
         'when { context.input has user_role && ["collector", "admin"].contains(context.input.user_role) };')}
     for r in RULES:
         actions = ", ".join(action_name(t) for t in r.tools)
-        missing = " || ".join(f"!(context.input has {k})" for k in r.fields)
-        out[r.name] = f"forbid(principal, action in [{actions}], {resource})\nwhen {{ {missing} || ({r.cedar}) }};"
+        present = " && ".join(f"context.input has {k}" for k in r.fields)
+        out[r.name] = f"forbid(principal, action in [{actions}], {resource})\nwhen {{ {present} && ({r.cedar}) }};"
+    tools = sorted(REQUIRED_FACTS)
+    branches = " || ".join(
+        f"(action == {action_name(t)} && ({' || '.join(f'!(context.input has {k})' for k in REQUIRED_FACTS[t])}))"
+        for t in tools)
+    out["missing_facts"] = (f"forbid(principal, action in [{', '.join(action_name(t) for t in tools)}], {resource})\n"
+                            f"when {{ {branches} }};")
     return out

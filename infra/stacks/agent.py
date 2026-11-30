@@ -127,7 +127,7 @@ class AgentStack(cdk.Stack):
         for name, statement in cedar_policies(gateway.gateway_arn).items():
             p = ac.Policy(self, f"Policy_{name}", policy_engine=engine, policy_name=name,
                           statement=ac.PolicyStatement.from_cedar(statement),
-                          validation_mode=ac.PolicyValidationMode.IGNORE_ALL_FINDINGS)
+                          validation_mode=ac.PolicyValidationMode.FAIL_ON_ANY_FINDINGS)
             p.node.add_dependency(gateway)
 
         runtime = ac.Runtime(

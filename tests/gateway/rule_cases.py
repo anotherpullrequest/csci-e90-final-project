@@ -11,6 +11,7 @@ RET_OK = {"user_sub": F, "order_owner": F, "order_age_days": 5, "item_price_cent
 
 RULE_CASES = [
     ("get_inventory", {"user_sub": F}, []),
+    ("submit_grading", {"user_sub": F, "card_owner": F}, ["missing_facts"]),
     ("buy_listing", BUY_OK, []),
     ("buy_listing", {**BUY_OK, "price_cents": 35000, "market_cents": 35000}, ["over_budget", "confirm_large_purchase"]),
     ("buy_listing", {**BUY_OK, "price_cents": 6001}, ["over_market_price"]),
