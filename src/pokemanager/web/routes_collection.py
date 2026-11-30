@@ -1,8 +1,8 @@
 """Collection page and (Task 13) the card / grade page."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from pokemanager.models import User
-from pokemanager.portfolio import set_progress
+from pokemanager.web.collection_view import collection_view, filter_options
 from pokemanager.web.auth import current_user, optional_user
 
 router = APIRouter()
@@ -18,23 +18,33 @@ def photo_url(deps, key: str | None, fallback: str | None = None) -> str | None:
 
 
 @router.get("/")
-def collection(request: Request, user: User | None = Depends(optional_user)):
-    """Public landing page when signed out; the user's collection when signed in."""
+def collection(request: Request, user: User | None = Depends(optional_user),
+               filter_: str = Query("", alias="filter"), set_: str = Query("", alias="set"), series: str = "",
+               missing: str = ""):
+    """Public landing page when signed out; the user's collection when signed in.
+
+    Filters: `filter=set:<id>|series:<id>` (from the select) or plain `set=` / `series=`; `missing=1`."""
     if user is None:
         return request.app.state.templates.TemplateResponse(request, "landing.html", {"user": None})
+    kind, _, value = filter_.partition(":")
+    set_id = value if kind == "set" else set_
+    series_id = value if kind == "series" else series
     deps = request.app.state.deps
     items = deps.repos.inventory.list(user.sub)
-    cards = {c.card_id: c for c in deps.repos.catalog.all_cards()} if items else {}
+    cards = deps.repos.catalog.all_cards() if items else []
     prices = deps.repos.prices.get_many({i.card_id for i in items}) if items else {}
-    rows, total = [], 0
-    for item in items:
-        card, p = cards.get(item.card_id), prices.get(item.card_id)
-        raw = p.raw_cents if p else None
-        total += raw or 0
-        rows.append({"item": item, "card": card, "raw_cents": raw,
-                     "image": photo_url(deps, item.front_key, card.image_url if card else None)})
+    view = collection_view(items, cards, prices, set_id or None, series_id or None, missing == "1")
+    for group in view["groups"]:
+        for s in group["sets"]:
+            for t in s["tiles"]:
+                fallback = t["card"].image_url if t["card"] else None
+                t["image"] = photo_url(deps, t["item"].front_key, fallback) if t["item"] else fallback
+    total = sum(p.raw_cents for i in items if (p := prices.get(i.card_id)))
+    selected = (f"set:{view['selected_set']}" if view["selected_set"]
+                else f"series:{view['selected_series']}" if view["selected_series"] else "")
     return request.app.state.templates.TemplateResponse(request, "collection.html", {
-        "user": user, "rows": rows, "total_cents": total, "progress": set_progress(items, list(cards.values()))})
+        "user": user, "has_items": bool(items), "total_cents": total, "view": view,
+        "options": filter_options(cards, items), "selected": selected})
 
 
 @router.get("/cards/{item_id}")

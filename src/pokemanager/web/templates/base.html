@@ -48,6 +48,16 @@
     .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
     .features h2 { font-size:17px; margin:0 0 6px; }
     .footnote { text-align:center; margin-top:24px; }
+    .filters { margin:0 0 20px; }
+    .filters select { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); max-width:100%; }
+    .switch { display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+    .switch.off { color:var(--muted); cursor:not-allowed; }
+    .series h2 { font-size:20px; margin:28px 0 4px; }
+    .set h3 { font-size:16px; margin:16px 0 4px; }
+    .tile.missing { border:2px dashed #b8bec9; background:transparent; }
+    .tile.missing img { filter:grayscale(1); opacity:.45; }
+    .tile.missing .name, .tile.missing .muted { color:var(--muted); }
+    .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
     .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
   </style>
 </head>

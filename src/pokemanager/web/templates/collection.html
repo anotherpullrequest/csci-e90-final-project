@@ -3,28 +3,81 @@
 {% block content %}
 <div class="row" style="justify-content:space-between">
   <h1>My collection</h1>
-  {% if not rows %}<div><span class="muted">Total raw value</span> <strong>{{ total_cents | money }}</strong></div>{% endif %}
+  {% if not has_items %}<div><span class="muted">Total raw value</span> <strong>{{ total_cents | money }}</strong></div>{% endif %}
 </div>
-{% if rows %}
+{% if has_items %}
 {% with chart_id="chart-portfolio", chart_url="/api/portfolio", chart_height=260, chart_value=total_cents %}
 {% include "_value_chart.html" %}
 {% endwith %}
-{% for s in progress %}
-<div class="set-progress">
-  <span>{{ s.set_name }}: <b>{{ s.owned }} / {{ s.total }}</b> collected · {{ s.pct }}%</span>
-  <div class="progress" role="progressbar" aria-valuenow="{{ s.pct }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ s.pct }}%"></span></div>
-</div>
-{% endfor %}
-<div class="grid">
-  {% for r in rows %}
-  <a class="tile" href="/cards/{{ r.item.item_id }}">
-    {% if r.image %}<img src="{{ r.image }}" alt="{{ r.card.name if r.card else r.item.card_id }}" loading="lazy">{% endif %}
-    <div class="name">{{ r.card.name if r.card else r.item.card_id }}</div>
-    <div class="muted">{{ r.card.set_name if r.card else "" }}{% if r.card %} · #{{ r.card.local_id }}{% endif %}</div>
-    <div>{{ r.raw_cents | money }}</div>
-  </a>
+<form class="filters row" method="get" action="/" id="filters">
+  <label class="sr-only" for="filter">Series or set</label>
+  <select name="filter" id="filter">
+    <option value=""{{ " selected" if not selected }}>All sets</option>
+    {% for o in options %}
+    <optgroup label="{{ o.series_name }}">
+      <option value="series:{{ o.series_id }}"{{ " selected" if selected == "series:" ~ o.series_id }}>All {{ o.series_name }}</option>
+      {% for s in o.sets %}
+      <option value="set:{{ s.set_id }}"{{ " selected" if selected == "set:" ~ s.set_id }}>{{ s.set_name }} · {{ s.owned }} / {{ s.total }}</option>
+      {% endfor %}
+    </optgroup>
+    {% endfor %}
+  </select>
+  <label class="switch{{ ' off' if not view.selected_set }}"{% if not view.selected_set %} title="Pick a set to see what's missing"{% endif %}>
+    <input type="checkbox" name="missing" value="1"{{ " checked" if view.show_missing }}{{ " disabled" if not view.selected_set }}>
+    Show missing
+  </label>
+  {% if not view.selected_set %}<span class="muted">Pick a set to see what's missing</span>{% endif %}
+  <noscript><button class="btn secondary" type="submit">Go</button></noscript>
+</form>
+<script>
+(function () {
+  var f = document.getElementById("filters");
+  f.querySelectorAll("select, input").forEach(function (el) {
+    el.addEventListener("change", function () {
+      if (el.name === "filter") { var m = f.querySelector('input[name="missing"]'); if (m) m.checked = false; }
+      f.submit();
+    });
+  });
+})();
+</script>
+{% for g in view.groups %}
+<section class="series">
+  <h2>{{ g.series_name }}</h2>
+  {% for s in g.sets %}
+  <div class="set">
+    <h3>{{ s.set_name }}</h3>
+    {% if s.total %}
+    <div class="set-progress">
+      <span><b>{{ s.owned }} / {{ s.total }}</b> collected · {{ s.pct }}%</span>
+      <div class="progress" role="progressbar" aria-valuenow="{{ s.pct }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ s.pct }}%"></span></div>
+    </div>
+    {% endif %}
+    <div class="grid">
+      {% for t in s.tiles %}
+      {% set name = t.card.name if t.card else t.item.card_id %}
+      {% if t.missing %}
+      <div class="tile missing">
+        {% if t.image %}<img src="{{ t.image }}" alt="{{ name }} (missing)" loading="lazy">{% endif %}
+        <div class="name">{{ name }}</div>
+        <div class="muted">#{{ t.card.local_id }}</div>
+        <div class="muted">Missing</div>
+      </div>
+      {% else %}
+      <a class="tile" href="/cards/{{ t.item.item_id }}">
+        {% if t.image %}<img src="{{ t.image }}" alt="{{ name }}" loading="lazy">{% endif %}
+        <div class="name">{{ name }}</div>
+        <div class="muted">{% if t.card %}#{{ t.card.local_id }}{% else %}{{ t.item.card_id }}{% endif %}</div>
+        <div>{{ t.raw_cents | money }}</div>
+      </a>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
   {% endfor %}
-</div>
+</section>
+{% else %}
+<div class="panel muted">No cards here yet. <a href="/">Show all sets</a></div>
+{% endfor %}
 {% else %}
 <div class="panel">No cards yet. <a href="/add">Add your first card</a> from a photo.</div>
 {% endif %}

@@ -1,3 +1,8 @@
+import re
+
+import pytest
+
+
 def test_collection_shows_total(client, seeded):
     t = client.get("/").text
     assert "$125.00" in t and "Charizard ex" in t and "https://img/199/high.png" in t
@@ -29,3 +34,53 @@ def test_collection_has_chart_and_set_progress(client, seeded):
 def test_collection_empty_has_no_chart(client):
     t = client.get("/").text
     assert "No cards yet" in t and "chart-portfolio" not in t
+
+
+@pytest.fixture
+def series_catalog(deps):
+    from pokemanager.models import CatalogCard
+    sv = ("sv", "Scarlet & Violet", "2023-09-22")
+    deps.repos.catalog.put_many([
+        CatalogCard("sv03.5-199", "Charizard ex", "sv03.5", "151", "199", 165, "https://img/199/high.png", *sv),
+        CatalogCard("sv03.5-006", "Charizard ex", "sv03.5", "151", "6", 165, "https://img/006/high.png", *sv),
+        CatalogCard("sv03.5-025", "Pikachu", "sv03.5", "151", "25", 165, "https://img/025/high.png", *sv),
+        CatalogCard("30th-001", "Pikachu", "30th", "30th Celebration", "1", 128, None, "me", "Mega Evolution",
+                    "2026-09-16"),
+    ])
+
+
+def test_collection_groups_and_filter_select(client, seeded, series_catalog):
+    t = client.get("/").text
+    assert '<select name="filter"' in t and 'label="Scarlet &amp; Violet"' in t and 'label="Mega Evolution"' in t
+    assert "<h3" in t and "151" in t and "2 / 3" in t
+    assert 'value="set:30th"' in t and 'value="series:sv"' in t
+
+
+def test_show_missing_marks_tiles(client, seeded, series_catalog):
+    t = client.get("/?set=sv03.5&missing=1").text
+    assert t.count('class="tile missing"') == 1 and "https://img/025/high.png" in t
+    assert re.search(r'<input[^>]*name="missing"[^>]*checked', t)
+    assert 'value="set:sv03.5" selected' in t
+
+
+def test_missing_switch_disabled_without_set(client, seeded, series_catalog):
+    t = client.get("/").text
+    assert re.search(r'<input[^>]*name="missing"[^>]*disabled', t)
+    assert "Pick a set to see what&#39;s missing" in t or "Pick a set to see what's missing" in t
+
+
+def test_filter_param_maps_to_set(client, seeded, series_catalog):
+    a, b = client.get("/?filter=set:sv03.5&missing=1").text, client.get("/?set=sv03.5&missing=1").text
+    assert a.count('class="tile missing"') == b.count('class="tile missing"') == 1
+
+
+def test_series_filter_param(client, deps, seeded, series_catalog):
+    from pokemanager.models import InventoryItem
+    deps.repos.inventory.add(InventoryItem("ash", "p30", "30th-001", None, None, "2026-11-20T00:00:00Z"))
+    t = client.get("/?filter=series:me").text
+    assert "30th Celebration" in t and "/cards/p30" in t and "/cards/i0" not in t
+
+
+def test_unknown_set_param_renders_all(client, seeded, series_catalog):
+    r = client.get("/?set=bogus&series=xy&filter=set:nope")
+    assert r.status_code == 200 and "/cards/i0" in r.text and "/cards/i1" in r.text
