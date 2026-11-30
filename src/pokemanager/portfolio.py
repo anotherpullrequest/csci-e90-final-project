@@ -1,0 +1,85 @@
+"""Portfolio and single-card value series over daily price history. Money is integer cents, dates UTC."""
+from bisect import bisect_right
+from datetime import date, timedelta
+
+from pokemanager.models import CardHistory, CatalogCard, InventoryItem
+
+RANGES: dict[str, int | None] = {"1W": 7, "1M": 30, "3M": 90, "1Y": 365, "All": None}
+SUMMARY_KEYS = ("start_cents", "end_cents", "change_cents", "change_pct", "day_change_cents", "day_change_pct")
+
+
+def range_start(key: str, end: date, earliest: date | None) -> date:
+    if key not in RANGES:
+        raise ValueError(f"unknown range {key!r}")
+    days = RANGES[key]
+    return (earliest or end) if days is None else end - timedelta(days=days)
+
+
+def _days(start: date, end: date) -> list[date]:
+    return [start + timedelta(days=i) for i in range((end - start).days + 1)]
+
+
+class _Prices:
+    """Carry-forward lookup over one card's points."""
+
+    def __init__(self, points: dict[str, int]):
+        self.keys = sorted(points)
+        self.points = points
+
+    def on(self, day: date) -> int | None:
+        i = bisect_right(self.keys, day.isoformat())
+        return self.points[self.keys[i - 1]] if i else None
+
+
+def price_on(points: dict[str, int], day: date) -> int | None:
+    """The latest point on or before `day`; None before the first point."""
+    return _Prices(points).on(day)
+
+
+def card_series(history: CardHistory | None, start: date, end: date) -> list[tuple[date, int | None]]:
+    prices = _Prices(history.points if history else {})
+    return [(d, prices.on(d)) for d in _days(start, end)]
+
+
+def portfolio_series(items: list[InventoryItem], histories: dict[str, CardHistory], start: date,
+                     end: date) -> list[tuple[date, int]]:
+    """Each day: the sum of owned items' prices, counting an item only from its added_at date."""
+    owned = [(item.added_at[:10], _Prices(histories[item.card_id].points))
+             for item in items if item.card_id in histories]
+    series = []
+    for d in _days(start, end):
+        iso = d.isoformat()
+        series.append((d, sum(p.on(d) or 0 for added, p in owned if added <= iso)))
+    return series
+
+
+def _pct(change: int, base: int | None) -> float | None:
+    return round(change * 100 / base, 1) if base else None
+
+
+def summarize(series: list[tuple[date, int | None]]) -> dict:
+    values = [v for _, v in series if v is not None]
+    if not values:
+        return dict.fromkeys(SUMMARY_KEYS)
+    start, end = values[0], values[-1]
+    prev = values[-2] if len(values) > 1 else None
+    day_change = end - prev if prev is not None else None
+    return {"start_cents": start, "end_cents": end, "change_cents": end - start, "change_pct": _pct(end - start, start),
+            "day_change_cents": day_change, "day_change_pct": _pct(day_change, prev) if day_change is not None else None}
+
+
+def set_progress(items: list[InventoryItem], cards: list[CatalogCard]) -> list[dict]:
+    """Per owned set: distinct catalog cards owned out of the catalog cards in that set."""
+    by_id = {c.card_id: c for c in cards}
+    owned: dict[str, set[str]] = {}
+    for item in items:
+        card = by_id.get(item.card_id)
+        if card:
+            owned.setdefault(card.set_id, set()).add(card.card_id)
+    rows = []
+    for set_id, ids in owned.items():
+        in_set = [c for c in cards if c.set_id == set_id]
+        total = len(in_set)
+        rows.append({"set_id": set_id, "set_name": in_set[0].set_name, "owned": len(ids), "total": total,
+                     "pct": len(ids) * 100 // total})
+    return sorted(rows, key=lambda r: r["set_name"])
