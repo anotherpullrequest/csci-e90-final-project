@@ -2,15 +2,22 @@
 import json
 import re
 
-DENY_RE = re.compile(r"denied due to ([a-z0-9_]+)-[a-z0-9]+\]")
+DENY_RE = re.compile(r"denied due to ([^\]]+)\]")
+POLICY_RE = re.compile(r"([a-z0-9_]+)-[a-z0-9]+")
+
+
+def denied_names(message: str) -> list[str]:
+    """Policy names in a Gateway deny message (one or several, "name-<id>, name-<id>")."""
+    m = DENY_RE.search(message or "")
+    return [p for p in POLICY_RE.findall(m.group(1))] if m else []
 CONFIRM_RE = re.compile(r"\[confirm:([0-9a-f-]+):(\d+)\]")
 
 
 def _tool_status(status: str, text: str) -> tuple[str, str | None, list | None]:
-    m, c = DENY_RE.search(text), CONFIRM_RE.search(text)
+    names, c = denied_names(text), CONFIRM_RE.search(text)
     confirm = [c.group(1), int(c.group(2))] if c else None
-    if m:
-        return "deny", m.group(1), confirm
+    if names:
+        return "deny", names[0], confirm
     if status == "error":
         return "error", None, None
     try:

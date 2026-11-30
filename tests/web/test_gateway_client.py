@@ -86,3 +86,11 @@ def test_fresh_token_not_refreshed():
     data = {"access_token": "a", "refresh_token": "r", "expires_at": 9999}
     assert run(refresh_if_needed(data, test_settings(), httpx.AsyncClient(transport=httpx.MockTransport(h)),
                                  now=2000)) is None
+
+
+def test_deny_with_several_policies():
+    body = {"jsonrpc": "2.0", "id": 1, "error": {"code": -32002, "message":
+            "Tool Execution Denied: [Policy evaluation denied due to over_budget-vzu13hteuc, "
+            "confirm_large_purchase-3qho96g6wk]"}}
+    out = parse_tool_response(body)
+    assert out.decision == "deny" and out.rule == "over_budget" and out.rules == ["over_budget", "confirm_large_purchase"]

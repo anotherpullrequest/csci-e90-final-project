@@ -85,7 +85,7 @@ class AgentStack(cdk.Stack):
             authorizer_configuration=ac.GatewayAuthorizer.using_custom_jwt(
                 discovery_url=discovery, allowed_clients=[user_pool_client.user_pool_client_id]),
             interceptor_configurations=[ac.LambdaInterceptor.for_request(interceptor, pass_request_headers=True),
-                                        ac.LambdaInterceptor.for_response(interceptor)],
+                                        ac.LambdaInterceptor.for_response(interceptor, pass_request_headers=True)],
             policy_engine_configuration=ac.GatewayPolicyEngineConfig(policy_engine=engine,
                                                                      mode=ac.PolicyEngineMode.ENFORCE))
         gateway.role.add_to_principal_policy(iam.PolicyStatement(

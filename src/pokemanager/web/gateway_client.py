@@ -1,14 +1,21 @@
 """Call Gateway tools directly with the user's token (Confirm clicks, grading and return buttons)."""
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 from fastapi import Request
 
 from pokemanager.gateway.rules import TOOLS
 
-DENY_RE = re.compile(r"denied due to ([a-z0-9_]+)-[a-z0-9]+\]")
+DENY_RE = re.compile(r"denied due to ([^\]]+)\]")
+POLICY_RE = re.compile(r"([a-z0-9_]+)-[a-z0-9]+")
+
+
+def denied_names(message: str) -> list[str]:
+    """Policy names in a Gateway deny message (one or several, "name-<id>, name-<id>")."""
+    m = DENY_RE.search(message or "")
+    return [p for p in POLICY_RE.findall(m.group(1))] if m else []
 CONFIRM_RE = re.compile(r"\[confirm:([0-9a-f-]+):(\d+)\]")
 
 
@@ -19,6 +26,7 @@ class ToolOutcome:
     result: dict | None
     message: str
     confirmation: tuple[str, int] | None = None
+    rules: list[str] = field(default_factory=list)  # every policy the Gateway named
 
 
 def parse_tool_response(body) -> ToolOutcome:
@@ -32,9 +40,9 @@ def parse_tool_response(body) -> ToolOutcome:
         return ToolOutcome("error", None, None, "unreadable response")
     if "error" in body:
         msg = str((body.get("error") or {}).get("message", ""))
-        m, c = DENY_RE.search(msg), CONFIRM_RE.search(msg)
+        names, c = denied_names(msg), CONFIRM_RE.search(msg)
         conf = (c.group(1), int(c.group(2))) if c else None
-        return ToolOutcome("deny", m.group(1), None, msg, conf) if m else ToolOutcome("error", None, None, msg)
+        return ToolOutcome("deny", names[0], None, msg, conf, names) if names else ToolOutcome("error", None, None, msg)
     result = body.get("result") or {}
     text = "".join(c.get("text", "") for c in result.get("content", []) if c.get("type") == "text")
     try:

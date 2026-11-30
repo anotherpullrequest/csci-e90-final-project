@@ -20,7 +20,7 @@ def test_interceptor_both_phases(templates):
     points = sorted(p for c in confs for p in c["InterceptionPoints"])
     assert points == ["REQUEST", "RESPONSE"]
     req = next(c for c in confs if "REQUEST" in c["InterceptionPoints"])
-    assert req["InputConfiguration"]["PassRequestHeaders"] is True
+    assert all(c["InputConfiguration"]["PassRequestHeaders"] is True for c in confs)
     assert gw["Properties"]["PolicyEngineConfiguration"]["Mode"] == "ENFORCE"
 
 

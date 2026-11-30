@@ -147,3 +147,11 @@ def test_parse_decision():
     assert interceptor.parse_decision(OK_BODY) == ("allow", None)
     assert interceptor.parse_decision(deny_body("ownership")) == ("deny", "ownership")
     assert interceptor.parse_decision({"error": {"code": -1, "message": "nope"}}) == ("error", None)
+
+
+def test_parse_decision_lists_several_policies():
+    body = {"error": {"code": -32002, "message": "Tool Execution Denied: Tool call not allowed due to policy "
+            "enforcement [Policy evaluation denied due to over_market_price-6539vttoar, "
+            "confirm_large_purchase-3qho96g6wk, over_budget-vzu13hteuc]"}}
+    assert interceptor.parse_decision(body) == ("deny", "over_market_price")
+    assert interceptor.denied_rules(body) == ["over_market_price", "confirm_large_purchase", "over_budget"]

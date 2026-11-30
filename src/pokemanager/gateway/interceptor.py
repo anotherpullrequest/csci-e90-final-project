@@ -15,7 +15,14 @@ from pokemanager.gateway.facts import agent_inputs, load_facts
 from pokemanager.gateway.jwt_verify import role_from_claims, verify_access_token
 from pokemanager.gateway.rules import CONFIRM_RULES, rules_matched
 
-DENY_RE = re.compile(r"denied due to ([a-z0-9_]+)-[a-z0-9]+\]")
+DENY_RE = re.compile(r"denied due to ([^\]]+)\]")
+POLICY_RE = re.compile(r"([a-z0-9_]+)-[a-z0-9]+")
+
+
+def denied_names(message: str) -> list[str]:
+    """Policy names in a Gateway deny message (one or several, "name-<id>, name-<id>")."""
+    m = DENY_RE.search(message or "")
+    return [p for p in POLICY_RE.findall(m.group(1))] if m else []
 CONFIRM_AMOUNT = {"buy_listing": "price_cents", "list_for_sale": "ask_cents"}
 TRUSTED_KEYS_DROP = {"user_role"}
 
@@ -89,14 +96,21 @@ def parse_decision(body) -> tuple[str, str | None]:
     if d is None:
         return "error", None
     if "error" in d:
-        m = DENY_RE.search(str((d.get("error") or {}).get("message", "")))
-        return ("deny", m.group(1)) if m else ("error", None)
+        names = denied_names(str((d.get("error") or {}).get("message", "")))
+        return ("deny", names[0]) if names else ("error", None)
     result = d.get("result") or {}
     return ("error", None) if result.get("isError") else ("allow", None)
 
 
+def denied_rules(body) -> list[str]:
+    d = _as_dict(body) or {}
+    return denied_names(str((d.get("error") or {}).get("message", ""))) if "error" in d else []
+
+
 def _request(ctx: Ctx, req: dict) -> dict:
     body = req.get("body") or {}
+    print(json.dumps({"phase": "request", "keys": sorted(req), "header_names": sorted((req.get("headers") or {})),
+                      "body_type": type(body).__name__}))
     if body.get("method") == "tools/call":
         headers = req.get("headers")
         sub, role = _identity(ctx, headers)
@@ -139,7 +153,7 @@ def _response(ctx: Ctx, req: dict, resp: dict) -> dict:
                    and k not in TRUSTED_KEYS_DROP}
         row = {"user_sub": sub, "session_id": _header(headers, "X-Pm-Session") or "none", "ts": now,
                "call_id": str(reqbody.get("id")), "tool": tool, "decision": decision, "rule_id": rule,
-               "rules_matched": matched, "trusted_facts": trusted, "agent_inputs": stash.get("agent_inputs") or {},
+               "rules_matched": matched, "rules_denied": denied_rules(body), "trusted_facts": trusted, "agent_inputs": stash.get("agent_inputs") or {},
                "latency_ms": int((time.time() - stash["t0"]) * 1000) if "t0" in stash else None,
                "trace_id": _header(headers, "X-Amzn-Trace-Id"), "source": source, "severity": "normal"}
         ctx.repos.decisions.record(row)
