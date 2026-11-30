@@ -74,7 +74,7 @@ def test_submit_grading_no_result_is_no_check(repos):
     seed(repos)
     repos.grading.put("frank", "f1", estimate({9: 1.0}), None)
     f = facts(repos, "submit_grading", {"item_id": "f1"})
-    assert f["has_grading_check"] is False and f["est_gain_cents"] == -1 and f["submissions_this_month"] == 0
+    assert f["has_grading_check"] is False and f["est_gain_cents"] == 0 and f["submissions_this_month"] == 0
 
 
 def test_submit_grading_stored_gain(repos):

@@ -75,7 +75,7 @@ def _load(tool: str, a: dict, user_sub: str, repos, today: date, now: int) -> di
             g = repos.grading.get(item.user_sub, item.item_id)
             result = g[1] if g else None
             f |= {"has_grading_check": result is not None,
-                  "est_gain_cents": result.est_gain_cents if result else -1,
+                  "est_gain_cents": result.est_gain_cents if result else 0,
                   "submissions_this_month": repos.grading_orders.count_month(user_sub, month)}
         return f
     if tool == "buy_listing":

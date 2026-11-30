@@ -148,6 +148,10 @@ class PricesRepo(_Repo):
         item = self.table.get_item(Key={"card_id": card_id}).get("Item")
         return _prices(item) if item else None
 
+    def pinned_ids(self) -> set[str]:
+        return {i["card_id"] for i in _scan_all(self.table, FilterExpression=Attr("pinned").eq(True),
+                                                ProjectionExpression="card_id")}
+
     def get_many(self, card_ids) -> dict[str, CardPrices]:
         return {p.card_id: p for p in map(_prices, _batch_get(self.resource, self.table.name, "card_id", card_ids))}
 
