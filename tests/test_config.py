@@ -31,3 +31,15 @@ def test_settings_missing_required_raises(monkeypatch):
     monkeypatch.delenv("PHOTOS_BUCKET", raising=False)
     with pytest.raises(KeyError):
         Settings.from_env()
+
+
+def test_settings_reads_agent_endpoints_from_ssm(monkeypatch, aws):
+    import boto3
+    for k, v in REQUIRED_ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("PM_SSM_PREFIX", "/pokemanager")
+    monkeypatch.delenv("GATEWAY_URL", raising=False)
+    ssm = boto3.client("ssm", region_name="us-east-1")
+    ssm.put_parameter(Name="/pokemanager/gateway_url", Value="https://gw/mcp", Type="String")
+    s = Settings.from_env()
+    assert s.gateway_url == "https://gw/mcp" and s.runtime_arn is None  # missing param → None, no crash

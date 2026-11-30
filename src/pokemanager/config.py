@@ -46,4 +46,16 @@ class Settings:
                 values[f.name] = int(os.environ[key]) if key in os.environ else f.default
             else:
                 values[f.name] = os.environ[key]
+        prefix = os.environ.get("PM_SSM_PREFIX")
+        if prefix and not (values["gateway_url"] and values["runtime_arn"]):
+            values |= {k: values[k] or _ssm(f"{prefix}/{k}", values["region"]) for k in ("gateway_url", "runtime_arn")}
         return cls(**values)
+
+
+def _ssm(name: str, region: str) -> str | None:
+    """Read one SSM parameter (written by the Agent stack); None if it doesn't exist yet."""
+    import boto3
+    try:
+        return boto3.client("ssm", region_name=region).get_parameter(Name=name)["Parameter"]["Value"]
+    except Exception:  # noqa: BLE001 - the site works without the assistant
+        return None
