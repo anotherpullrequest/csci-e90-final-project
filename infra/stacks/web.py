@@ -7,6 +7,7 @@ from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_ec2 as ec2
 from aws_cdk import aws_ecs as ecs
 from aws_cdk import aws_ecs_patterns as patterns
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_secretsmanager as sm
 from aws_cdk import custom_resources as cr
 from aws_cdk.aws_ecr_assets import Platform
@@ -65,7 +66,9 @@ class WebStack(cdk.Stack):
                 flows=cognito.OAuthFlows(authorization_code_grant=True),
                 scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
                 callback_urls=[f"{site}/auth/callback"], logout_urls=[f"{site}/"]),
+            auth_flows=cognito.AuthFlow(admin_user_password=True),  # scenario runner signs in demo users
             prevent_user_existence_errors=True)
+        self.user_pool_client = client
 
         container = svc.task_definition.default_container
         env = {
@@ -73,7 +76,7 @@ class WebStack(cdk.Stack):
             **{f"TABLE_{name.upper()}": t.table_name for name, t in tables.items()},
             "COGNITO_DOMAIN": f"{domain_prefix}.auth.{self.region}.amazoncognito.com",
             "COGNITO_CLIENT_ID": client.user_pool_client_id, "COGNITO_USER_POOL_ID": user_pool.user_pool_id,
-            "BASE_URL": site,
+            "BASE_URL": site, "PM_SSM_PREFIX": "/pokemanager",  # Gateway URL + Runtime ARN, written by the Agent stack
         }
         for k, v in env.items():
             container.add_environment(k, v)
@@ -82,6 +85,11 @@ class WebStack(cdk.Stack):
             t.grant_read_write_data(role)
         photos_bucket.grant_read(role)
         photos_bucket.grant_put(role)
+        role.add_to_principal_policy(iam.PolicyStatement(
+            actions=["ssm:GetParameter"],
+            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter/pokemanager/*"]))
+        role.add_to_principal_policy(iam.PolicyStatement(actions=["cognito-idp:ListUsers"],
+                                                         resources=[user_pool.user_pool_arn]))
 
         cors = {"CORSRules": [{"AllowedMethods": ["POST", "GET"], "AllowedOrigins": [site],
                                "AllowedHeaders": ["*"], "MaxAgeSeconds": 3000}]}

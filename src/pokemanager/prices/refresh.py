@@ -28,7 +28,8 @@ def _fetch(client: httpx.Client, card_id: str):
 def refresh_prices(repos, client: httpx.Client, today: str, concurrency: int = 8) -> dict:
     """Fetch prices concurrently (httpx.Client is thread-safe); write to DynamoDB on this thread only,
     because boto3 resources are not thread-safe."""
-    ids = [c.card_id for c in repos.catalog.all_cards()]
+    pinned = repos.prices.pinned_ids()  # demo prices stay fixed
+    ids = [c.card_id for c in repos.catalog.all_cards() if c.card_id not in pinned]
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         results = list(pool.map(lambda cid: _fetch(client, cid), ids))
     counts = {"fetched": len(ids), "priced": 0, "unpriced": 0, "failed": 0}

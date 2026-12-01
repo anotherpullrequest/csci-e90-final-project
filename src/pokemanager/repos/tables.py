@@ -16,10 +16,18 @@ TABLE_SPECS: dict[str, tuple[str, str | None, dict[str, str], str | None]] = {
     "catalog": ("card_id", None, {"by_local_id": "local_id"}, None),
     "prices": ("card_id", None, {}, None),
     "uploads": ("user_sub", "upload_id", {}, None),
-    "inventory": ("user_sub", "item_id", {}, None),
+    "inventory": ("user_sub", "item_id", {"by_item_id": "item_id"}, None),
     "grading": ("user_sub", "item_id", {}, None),
     "sessions": ("sid", None, {}, "expires_at"),
     "price_history": ("card_id", None, {}, None),
+    "listings": ("listing_id", None, {}, None),
+    "wallets": ("user_sub", "month", {}, None),
+    "market_orders": ("user_sub", "order_id", {}, None),
+    "grading_orders": ("user_sub", "order_id", {}, None),
+    "shop_orders": ("user_sub", "order_id", {"by_order_id": "order_id"}, None),
+    "returns": ("user_sub", "return_id", {}, None),
+    "pending_confirmations": ("confirmation_id", None, {"by_user": "user_sub"}, "expires_at"),
+    "decisions": ("pk", "sk", {"by_session": "session_id", "by_user": "user_sub"}, "expires_at"),
 }
 
 
@@ -127,7 +135,8 @@ class CatalogRepo(_Repo):
 
 class PricesRepo(_Repo):
     def put(self, p: CardPrices) -> None:
-        self.table.put_item(Item=to_ddb({"card_id": p.card_id, "raw_cents": p.raw_cents, "psa_cents": p.psa_cents}))
+        self.table.put_item(Item=to_ddb({"card_id": p.card_id, "raw_cents": p.raw_cents, "psa_cents": p.psa_cents,
+                                         "pinned": p.pinned}))
 
     def set_raw(self, card_id: str, raw_cents: int) -> None:
         """Update the raw price only; an existing psa_cents is never changed."""
@@ -139,13 +148,18 @@ class PricesRepo(_Repo):
         item = self.table.get_item(Key={"card_id": card_id}).get("Item")
         return _prices(item) if item else None
 
+    def pinned_ids(self) -> set[str]:
+        return {i["card_id"] for i in _scan_all(self.table, FilterExpression=Attr("pinned").eq(True),
+                                                ProjectionExpression="card_id")}
+
     def get_many(self, card_ids) -> dict[str, CardPrices]:
         return {p.card_id: p for p in map(_prices, _batch_get(self.resource, self.table.name, "card_id", card_ids))}
 
 
 def _prices(item: dict) -> CardPrices:
     d = from_ddb(item)
-    return CardPrices(d["card_id"], int(d["raw_cents"]), {int(k): int(v) for k, v in d.get("psa_cents", {}).items()})
+    return CardPrices(d["card_id"], int(d["raw_cents"]), {int(k): int(v) for k, v in d.get("psa_cents", {}).items()},
+                      bool(d.get("pinned", False)))
 
 
 def _history(item: dict) -> CardHistory:
@@ -251,6 +265,15 @@ class InventoryRepo(_Repo):
     def delete(self, user_sub: str, item_id: str) -> None:
         self.table.delete_item(Key={"user_sub": user_sub, "item_id": item_id})
 
+    def find(self, item_id: str) -> InventoryItem | None:
+        """Look an item up by id across users (for ownership checks)."""
+        rows = _query_all(self.table, IndexName="by_item_id", KeyConditionExpression=Key("item_id").eq(item_id))
+        return InventoryItem(**from_ddb(rows[0])) if rows else None
+
+    def set_at_grader(self, user_sub: str, item_id: str) -> None:
+        self.table.update_item(Key={"user_sub": user_sub, "item_id": item_id}, UpdateExpression="SET at_grader = :t",
+                               ExpressionAttributeValues={":t": True})
+
     def list(self, user_sub: str) -> list[InventoryItem]:
         rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
         return sorted((InventoryItem(**from_ddb(r)) for r in rows), key=lambda i: i.added_at)
@@ -278,6 +301,11 @@ class GradingRepo(_Repo):
         res = d.get("result")
         return _estimate(d["estimate"]), (GradingResult(**{**res, "worth_it": bool(res["worth_it"])}) if res else None)
 
+    def results(self, user_sub: str) -> dict[str, dict]:
+        """item_id -> stored GradingResult fields, for rows that have a result."""
+        rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
+        return {r["item_id"]: r["result"] for r in map(from_ddb, rows) if r.get("result")}
+
 
 class SessionsRepo(_Repo):
     def create(self, data: dict, ttl_seconds: int = 28800) -> str:
@@ -293,12 +321,22 @@ class SessionsRepo(_Repo):
             return None
         return from_ddb(item["data"])
 
+    def update(self, sid: str, data: dict) -> None:
+        self.table.update_item(Key={"sid": sid}, UpdateExpression="SET #d = :d", ExpressionAttributeNames={"#d": "data"},
+                               ExpressionAttributeValues={":d": to_ddb(data)})
+
     def delete(self, sid: str) -> None:
         if sid:
             self.table.delete_item(Key={"sid": sid})
 
 
 def build_repos(dynamodb_resource, names: dict[str, str]) -> SimpleNamespace:
+    from pokemanager.repos import market
+
     classes = {"catalog": CatalogRepo, "prices": PricesRepo, "uploads": UploadsRepo, "inventory": InventoryRepo,
-               "grading": GradingRepo, "sessions": SessionsRepo, "price_history": PriceHistoryRepo}
-    return SimpleNamespace(**{k: cls(names[k], dynamodb_resource) for k, cls in classes.items()})
+               "grading": GradingRepo, "sessions": SessionsRepo, "price_history": PriceHistoryRepo,
+               "listings": market.ListingsRepo, "wallets": market.WalletsRepo,
+               "market_orders": market.MarketOrdersRepo, "grading_orders": market.GradingOrdersRepo,
+               "shop_orders": market.ShopOrdersRepo, "returns": market.ReturnsRepo,
+               "pending_confirmations": market.ConfirmationsRepo, "decisions": market.DecisionsRepo}
+    return SimpleNamespace(**{k: cls(names[k], dynamodb_resource) for k, cls in classes.items() if k in names})

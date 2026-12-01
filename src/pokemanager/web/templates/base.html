@@ -35,6 +35,26 @@
     td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
     td.num { text-align:right; font-variant-numeric:tabular-nums; }
     .good { color:var(--good); font-weight:700; } .bad { color:var(--bad); font-weight:700; }
+    tr.diff td { background:color-mix(in srgb, var(--bad) 15%, transparent); }
+    .badge { padding:2px 10px; border-radius:999px; font-size:.85em; border:1px solid var(--line); }
+    .badge.allow { color:var(--good); } .badge.deny { color:var(--bad); } .badge.error { color:var(--muted); }
+    .chip { display:inline-block; font-size:.8em; padding:1px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); }
+    .chat { position:fixed; right:16px; bottom:16px; z-index:20; max-width:calc(100vw - 32px); }
+    .chat-toggle { background:var(--accent); color:var(--on-accent); border:0; border-radius:999px; padding:10px 16px; font:inherit; cursor:pointer; float:right; }
+    .chat.open .chat-toggle { display:none; }
+    .chat-body { width:380px; max-width:100%; height:min(560px, 75vh); display:flex; flex-direction:column; background:var(--panel, var(--bg)); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.25); }
+    .chat-body[hidden] { display:none; }
+    .chat-head { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-bottom:1px solid var(--line); }
+    .linkish { background:none; border:0; color:var(--accent); cursor:pointer; font:inherit; }
+    .chat-log { flex:1; overflow:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+    .msg { padding:8px 10px; border-radius:10px; max-width:90%; white-space:pre-wrap; }
+    .msg.me { align-self:flex-end; background:var(--accent); color:var(--on-accent); }
+    .msg.bot { align-self:flex-start; border:1px solid var(--line); }
+    .tool { font-size:.85em; color:var(--muted); margin:4px 0; }
+    .tool.deny { color:var(--bad); } .tool.needs { color:var(--text, inherit); } .tool.needs form { margin-top:6px; }
+    .chat-form { display:flex; gap:6px; padding:10px; border-top:1px solid var(--line); }
+    .chat-form input { flex:1; min-width:0; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font:inherit; }
+    @media (max-width: 600px) { .chat { right:8px; left:8px; bottom:8px; } .chat-body { width:100%; } }
     .spinner { width:18px; height:18px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; display:inline-block; animation:spin 1s linear infinite; vertical-align:middle; }
     @keyframes spin { to { transform:rotate(360deg); } }
     input[type=text], input[type=search] { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; }
@@ -72,7 +92,7 @@
 <body>
 <header><nav>
   <a class="brand" href="/">PokeManager</a>
-  {% if user %}<a href="/">Collection</a><a href="/add">Add card</a>
+  {% if user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/orders">Orders</a>{% if user.role == "admin" %}<a href="/admin/activity">Agent activity</a>{% endif %}
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
   {% else %}<a class="btn" href="/login">Sign in</a>{% endif %}
   <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Color theme">Theme: Auto</button>
@@ -94,5 +114,6 @@
 })();
 </script>
 <main>{% block content %}{% endblock %}</main>
+{% if user %}{% include "_chat.html" %}{% endif %}
 </body>
 </html>

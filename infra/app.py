@@ -11,6 +11,7 @@ for p in (str(ROOT), str(ROOT / "src")):
 
 import aws_cdk as cdk  # noqa: E402
 
+from infra.stacks.agent import AgentStack  # noqa: E402
 from infra.stacks.budget import BudgetStack  # noqa: E402
 from infra.stacks.data import DataStack  # noqa: E402
 from infra.stacks.identity import IdentityStack  # noqa: E402
@@ -33,10 +34,12 @@ def build(app: cdk.App) -> SimpleNamespace:
                              model_id=model_id, kb_id=app.node.try_get_context("kb_id"), env=env)
     web = WebStack(app, "PokeManagerWeb", user_pool=identity.user_pool, tables=data.tables,
                    photos_bucket=data.photos_bucket, model_id=model_id, env=env)
+    agent = AgentStack(app, "PokeManagerAgent", user_pool=identity.user_pool, user_pool_client=web.user_pool_client,
+                       tables=data.tables, model_id=model_id, kb_id=app.node.try_get_context("kb_id"), env=env)
     budget = BudgetStack(app, "PokeManagerBudget", email=email, env=env)
-    for stack in (identity, data, pipeline, web, budget):
+    for stack in (identity, data, pipeline, web, agent, budget):
         cdk.Tags.of(stack).add("project", "pokemanager")
-    return SimpleNamespace(identity=identity, data=data, pipeline=pipeline, web=web, budget=budget)
+    return SimpleNamespace(identity=identity, data=data, pipeline=pipeline, web=web, agent=agent, budget=budget)
 
 
 if __name__ == "__main__":

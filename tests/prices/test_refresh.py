@@ -95,3 +95,13 @@ def test_repo_writes_happen_on_the_calling_thread(repos):
     repos.price_history.put_point = spy
     refresh_prices(repos, client({"A": 1.0, "B": 2.0, "C": 3.0, "D": 4.0}, Counter()), TODAY)
     assert threads == {threading.get_ident()}
+
+
+def test_refresh_skips_pinned(repos):
+    cards(repos, "A", "B")
+    repos.prices.put(CardPrices("A", 24000, {}, pinned=True))
+    hits = Counter()
+    counts = refresh_prices(repos, client({"A": 1.0, "B": 2.0}, hits), TODAY)
+    assert repos.prices.get("A").raw_cents == 24000 and hits["A"] == 0
+    assert repos.price_history.get("A") is None
+    assert counts["fetched"] == 1 and counts["priced"] == 1

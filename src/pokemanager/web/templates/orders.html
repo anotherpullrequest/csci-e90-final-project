@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Shop orders · PokeManager{% endblock %}
+{% block content %}
+<h1>Shop orders</h1>
+<p class="muted">PokeManager Shop purchases can be returned within 30 days. Community marketplace buys are final sale.</p>
+{% for o in orders %}
+<div class="panel">
+  <h2 style="margin:0 0 8px;font-size:17px">Order {{ o.order_id }} <span class="muted" style="font-weight:normal">· {{ o.ordered_at }}</span></h2>
+  <table>
+    {% for it in o["items"] %}
+    <tr>
+      <td>{{ it.name }}{% if it.is_graded %} <span class="chip">graded</span>{% endif %}{% if it.is_opened %} <span class="chip">opened</span>{% endif %}</td>
+      <td class="num">{{ it.price_cents | money }}</td>
+      <td>
+        {% if it.returned %}<span class="muted">Returned</span>
+        {% else %}
+        <form class="row" hx-post="/orders/{{ o.order_id }}/{{ it.item_id }}/return" hx-swap="outerHTML">
+          <select name="reason" aria-label="Return reason">
+            {% for value, label in reasons %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+          <button class="btn" type="submit">Return</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<p class="muted">No Shop orders yet.</p>
+{% endfor %}
+{% endblock %}

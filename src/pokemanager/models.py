@@ -57,6 +57,7 @@ class CardPrices:
     card_id: str
     raw_cents: int
     psa_cents: dict[int, int]
+    pinned: bool = False  # demo prices the daily refresh must not change
 
 
 @dataclass(frozen=True)
@@ -100,6 +101,8 @@ class InventoryItem:
     front_key: str | None
     back_key: str | None
     added_at: str
+    grade: str | None = None  # e.g. "PSA 10" for a slabbed card
+    at_grader: bool = False
 
 
 @dataclass(frozen=True)

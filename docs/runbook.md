@@ -1,4 +1,4 @@
-# PokeManager runbook: layers 1–2 and the value chart
+# PokeManager runbook: collection site, value chart and governed assistant
 
 How to deploy, seed, use and tear down PokeManager from a clean checkout. All commands run from the repository root.
 
@@ -26,14 +26,15 @@ cdk bootstrap aws://$ACCOUNT/us-east-1 -c budget_email=<you@example.edu>   # onc
 cdk deploy --all -c budget_email=<you@example.edu> --require-approval never
 ```
 
-This creates five stacks:
+This creates six stacks:
 
 | Stack | What it holds |
 |---|---|
 | `PokeManagerIdentity` | Cognito user pool (groups `collector` and `admin`), pre-token Lambda that adds the `role` claim |
-| `PokeManagerData` | Seven DynamoDB tables (including `price_history`), plus the photos bucket (private, EventBridge enabled) |
+| `PokeManagerData` | Fifteen DynamoDB tables (catalog, prices, history, inventory, grading, sessions, listings, wallets, orders, returns, confirmations, decisions…), plus the photos bucket (private, EventBridge enabled) |
 | `PokeManagerPipeline` | Identify / Grade / MarkFailed Lambdas, Step Functions state machine, EventBridge rule on `manifest.json`; the `RefreshPrices` Lambda and its `DailyPriceRefresh` schedule (06:00 UTC) |
 | `PokeManagerWeb` | VPC (no NAT), ALB reachable only from CloudFront, Fargate service, CloudFront distribution, Cognito domain and app client, session secret, bucket CORS |
+| `PokeManagerAgent` | AgentCore Gateway (Cognito JWT), 4 tool Lambdas (Collection, Market, Grading, Shop), the interceptor Lambda (request + response), Policy engine with 16 Cedar policies, the Runtime agent (Strands), SSM parameters `/pokemanager/gateway_url` and `/pokemanager/runtime_arn` |
 | `PokeManagerBudget` | $50/month budget alert |
 
 The site URL is the `PokeManagerWeb.SiteUrl` output:
@@ -41,6 +42,16 @@ The site URL is the `PokeManagerWeb.SiteUrl` output:
 ```sh
 aws cloudformation describe-stacks --stack-name PokeManagerWeb \
   --query "Stacks[0].Outputs[?OutputKey=='SiteUrl'].OutputValue" --output text
+```
+
+Agent is deployed after Web (it needs Web's Cognito app client). The web app reads the Gateway URL and Runtime ARN
+from SSM when it starts, so after the **first** Agent deploy (or after re-creating the Agent stack) restart the web
+service once:
+
+```sh
+CLUSTER=$(aws ecs list-clusters --query "clusterArns[?contains(@,'PokeManagerWeb')]|[0]" --output text)
+SERVICE=$(aws ecs list-services --cluster $CLUSTER --query "serviceArns[0]" --output text)
+aws ecs update-service --cluster $CLUSTER --service $SERVICE --force-new-deployment >/dev/null
 ```
 
 ## Seed
@@ -115,6 +126,27 @@ DEMO_PASSWORD="$(cat .demo-password)" .venv/bin/python scripts/seed.py --series 
 
 A full seed takes several minutes (about 4,000 cards). TCGdex sometimes returns 503s or briefly blocks bursts. If `real prices today` is far below the card count, wait a minute and run the seed again; it's safe to repeat. Frank's cards are only picked once at least half the catalog has today's price, so a partial run never locks him into a thin pick. If his pick was made and you still want a fresh one, add `--repick-frank`.
 
+### Assistant demo state and the scenario runner
+
+Reset the marketplace listings, wallets, Shop orders, confirmations and the named demo cards (run after any catalog
+seed, since a catalog seed can overwrite the demo cards' pinned prices):
+
+```sh
+DEMO_PASSWORD="$(cat .demo-password)" .venv/bin/python scripts/seed.py --demo --env-from-stack
+```
+
+Before every recording, run every policy scene against the deployed Gateway with real tokens (it resets demo state
+before each scene, and reads the password from `.demo-password` without printing it):
+
+```sh
+set -a; source .env; set +a
+PM_LIVE=1 .venv/bin/python -m pytest tests/scenarios -q
+.venv/bin/python scripts/seed.py --demo --env-from-stack   # (with DEMO_PASSWORD) leave a clean state for the take
+```
+
+Admins see every tool call at **Agent activity** (`/admin/activity`): users → sessions → each call's decision,
+Cedar rule, trusted facts vs what the agent sent, and a trace link.
+
 ## Tear down
 
 The web stack (ALB, Fargate, CloudFront) is what costs money while idle, about $0.75/day. To stop for the day, tear down only that stack:
@@ -124,6 +156,10 @@ cdk destroy PokeManagerWeb -c budget_email=<you@example.edu> --force
 ```
 
 Bring it back later with `cdk deploy PokeManagerWeb -c budget_email=<you@example.edu> --require-approval never`. The CloudFront URL and Cognito client ID change each time, so sign in again.
+
+`PokeManagerAgent` costs almost nothing idle (Lambda, Gateway and Runtime are pay per use). Destroying Web while Agent
+is deployed is blocked by the cross-stack reference to the Cognito client; destroy Agent first
+(`cdk destroy PokeManagerAgent PokeManagerWeb …`).
 
 To remove everything, including the tables, photos and users:
 

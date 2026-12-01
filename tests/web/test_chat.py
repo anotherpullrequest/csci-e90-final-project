@@ -1,0 +1,108 @@
+import pytest
+
+from pokemanager.web import routes_chat
+from pokemanager.web.tokens import access_token
+
+
+class FakeRuntime:
+    def __init__(self, events=None, fail=False):
+        self.events, self.fail, self.calls = events or [], fail, []
+
+    async def stream(self, token, session_id, message):
+        self.calls.append((token, session_id, message))
+        if self.fail:
+            raise RuntimeError("down")
+        for e in self.events:
+            yield e
+
+
+@pytest.fixture
+def chat(app, client):
+    store = {}
+    app.dependency_overrides[routes_chat.chat_store] = lambda: routes_chat.DictStore(store)
+    app.dependency_overrides[access_token] = lambda: "tok"
+
+    def use(runtime):
+        app.dependency_overrides[routes_chat.get_runtime] = lambda: runtime
+        return runtime
+    client.use, client.store = use, store
+    return client
+
+
+def start(chat, text="What's my collection worth?"):
+    r = chat.post("/chat", data={"message": text})
+    assert r.status_code == 200
+    import re
+    return r, re.search(r'data-stream="/chat/stream/([\w-]+)"', r.text).group(1)
+
+
+def test_chat_post_returns_stream_fragment(chat):
+    chat.use(FakeRuntime())
+    r, turn = start(chat)
+    assert "What&#x27;s my collection worth?" in r.text and turn
+
+
+def test_stream_relays_text_and_tool_events(chat):
+    rt = chat.use(FakeRuntime([{"type": "text", "text": "You own "}, {"type": "text", "text": "$1.00"},
+                               {"type": "tool", "tool": "buy_listing", "status": "deny", "rule": "over_market_price",
+                                "confirm": None}, {"type": "done"}]))
+    _, turn = start(chat)
+    body = chat.get(f"/chat/stream/{turn}").text
+    assert "You own " in body and "$1.00" in body and "Denied: over-market-price" in body
+    assert "event: done" in body
+    assert rt.calls[0][0] == "tok" and rt.calls[0][1].startswith("pm-") and len(rt.calls[0][1]) >= 33
+
+
+def test_stream_renders_confirm_button(chat):
+    chat.use(FakeRuntime([{"type": "tool", "tool": "buy_listing", "status": "deny", "rule": "confirm_large_purchase",
+                           "confirm": ["123e4567-e89b-12d3-a456-426614174000", 15000]}]))
+    _, turn = start(chat)
+    body = chat.get(f"/chat/stream/{turn}").text
+    assert 'hx-post="/confirmations/123e4567-e89b-12d3-a456-426614174000"' in body
+    assert "Confirm $150.00 purchase" in body and "Needs your confirmation" in body
+
+
+def test_stream_runtime_error_message(chat):
+    chat.use(FakeRuntime(fail=True))
+    _, turn = start(chat)
+    assert "The assistant is unavailable right now" in chat.get(f"/chat/stream/{turn}").text
+
+
+def test_stream_unknown_turn(chat):
+    chat.use(FakeRuntime())
+    assert chat.get("/chat/stream/nope").status_code == 404
+
+
+def test_turn_is_single_use(chat):
+    chat.use(FakeRuntime([{"type": "done"}]))
+    _, turn = start(chat)
+    chat.get(f"/chat/stream/{turn}")
+    assert chat.get(f"/chat/stream/{turn}").status_code == 404
+
+
+def test_chat_note_prepended(chat):
+    rt = chat.use(FakeRuntime([{"type": "done"}]))
+    chat.store["chat_note"] = "User confirmed: bought L-1 for $150.00"
+    _, turn = start(chat, "thanks")
+    chat.get(f"/chat/stream/{turn}")
+    assert rt.calls[0][2].startswith("[User confirmed: bought L-1 for $150.00]") and rt.calls[0][2].endswith("thanks")
+    assert "chat_note" not in chat.store
+
+
+def test_new_chat_resets_session(chat):
+    rt = chat.use(FakeRuntime([{"type": "done"}]))
+    _, t1 = start(chat)
+    chat.get(f"/chat/stream/{t1}")
+    chat.post("/chat/new")
+    _, t2 = start(chat)
+    chat.get(f"/chat/stream/{t2}")
+    assert rt.calls[0][1] != rt.calls[1][1]
+
+
+def test_chat_requires_login(client_no_auth):
+    r = client_no_auth.post("/chat", data={"message": "hi"}, follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_panel_on_signed_in_pages(chat, seeded):
+    assert 'id="chat-panel"' in chat.get("/").text

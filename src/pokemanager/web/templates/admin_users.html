@@ -1,0 +1,25 @@
+{% extends "_bare.html" if partial else "base.html" %}
+{% block title %}Agent activity · PokeManager{% endblock %}
+{% block content %}
+<div id="activity" hx-get="{{ refresh_url }}" hx-trigger="every 5s" hx-select="#activity" hx-swap="outerHTML">
+<h1>Agent activity</h1>
+<form class="row" method="get" action="/admin/activity">
+  <select name="decision" aria-label="Decision"><option value="">Any decision</option>
+    {% for d in ["allow", "deny", "error"] %}<option value="{{ d }}" {{ 'selected' if f.decision == d }}>{{ d }}</option>{% endfor %}</select>
+  <select name="rule" aria-label="Rule"><option value="">Any rule</option>
+    {% for r in rules %}<option value="{{ r }}" {{ 'selected' if f.rule == r }}>{{ kebab(r) }}</option>{% endfor %}</select>
+  <select name="since" aria-label="Time range">
+    {% for s, label in [("1h", "Last hour"), ("24h", "Last 24 hours"), ("all", "All time")] %}<option value="{{ s }}" {{ 'selected' if f.since == s }}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn" type="submit">Filter</button>
+</form>
+<table class="panel">
+  <tr><th>User</th><th class="num">Sessions</th><th class="num">Allow</th><th class="num">Deny</th><th class="num">Error</th></tr>
+  {% for u in users %}
+  <tr data-allow="{{ u.allow }}" data-deny="{{ u.deny }}">
+    <td><a href="/admin/activity/{{ u.user_sub }}">{{ emails.get(u.user_sub, u.user_sub) }}</a></td>
+    <td class="num">{{ u.sessions }}</td><td class="num good">{{ u.allow }}</td><td class="num bad">{{ u.deny }}</td><td class="num">{{ u.error }}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No tool calls yet.</td></tr>{% endfor %}
+</table>
+</div>
+{% endblock %}

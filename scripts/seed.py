@@ -1,6 +1,7 @@
 """Seed the catalog, prices, demo users, collections and price history. Safe to re-run.
 
     DEMO_PASSWORD=... python scripts/seed.py --sets sv03.5 --env-from-stack
+    DEMO_PASSWORD=... python scripts/seed.py --demo --env-from-stack     # reset the assistant demo state only
 """
 import argparse
 import json
@@ -13,6 +14,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
 
 from pokemanager.catalog.tcgdex import fetch_series_set_ids, fetch_set  # noqa: E402
 from pokemanager.models import CardPrices, InventoryItem  # noqa: E402
@@ -20,7 +22,8 @@ from pokemanager.prices.refresh import RefreshError, refresh_prices  # noqa: E40
 from pokemanager.prices.sample import sample_walk  # noqa: E402
 
 SEED_DIR = ROOT / "data" / "seed"
-TABLES = ("catalog", "prices", "uploads", "inventory", "grading", "sessions", "price_history")
+TABLES = ("catalog", "prices", "uploads", "inventory", "grading", "sessions", "price_history", "listings", "wallets",
+          "market_orders", "grading_orders", "shop_orders", "returns", "pending_confirmations", "decisions")
 FRANK = "frank@example.com"
 FRANK_COUNT, FRANK_TOP, FRANK_SPREAD_DAYS = 500, 25, 700
 # Sets the author asked to see in Frank's collection: set id -> (how many, how many are its most valuable).
@@ -189,10 +192,11 @@ def main(argv=None) -> int:
     ap.add_argument("--repick-frank", action="store_true", help="replace Frank's seed-frank-* cards with a new pick")
     ap.add_argument("--env-from-stack", action="store_true", help="read table names and pool id from CloudFormation")
     ap.add_argument("--region", default="us-east-1")
+    ap.add_argument("--demo", action="store_true", help="(re)seed the assistant demo state; runs after any catalog seed")
     ap.add_argument("--history-days", type=int, default=730, help="days of sample price history (default 730)")
     args = ap.parse_args(argv)
-    if not args.sets and not args.series:
-        ap.error("give at least one --sets or --series")
+    if not args.sets and not args.series and not args.demo:
+        ap.error("give at least one --sets or --series, or --demo")
     password = os.environ.get("DEMO_PASSWORD")
     if not password:
         print("Set DEMO_PASSWORD (min 12 chars, upper, lower, digit, symbol).", file=sys.stderr)
@@ -209,11 +213,23 @@ def main(argv=None) -> int:
         repos=build_repos(boto3.resource("dynamodb", region_name=args.region), names),
         cognito=CognitoSeeder(boto3.client("cognito-idp", region_name=args.region), pool_id),
         http=httpx.Client(), password=password)
-    counts = seed(args.sets, env, history_days=args.history_days, series=args.series, repick_frank=args.repick_frank)
+    if args.sets or args.series:
+        counts = seed(args.sets, env, history_days=args.history_days, series=args.series,
+                      repick_frank=args.repick_frank)
+        print_counts(counts)
+    if args.demo:
+        from scripts.seed_demo import seed_demo
+        subs = {name: env.cognito.ensure_user(email, group, password)
+                for (email, group), name in zip(DEMO_USERS[:2], ("frank", "bob"))}
+        now = datetime.now(UTC)
+        print("demo:", seed_demo(env.repos, subs, now.date(), int(now.timestamp())))
+    return 0
+
+
+def print_counts(counts: dict) -> None:
     print(f"seeded: {counts['cards']} cards, {counts['prices']} placeholder prices, {counts['users']} users, "
           f"{counts['items']} items; {counts['priced']} real prices today, {counts['history']} sample histories, "
           f"{counts['frank_removed']} Frank items removed, {counts['frank_items']} new Frank items")
-    return 0
 
 
 if __name__ == "__main__":
