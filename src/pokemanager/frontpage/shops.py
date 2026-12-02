@@ -3,7 +3,7 @@ import math
 
 import httpx
 
-OVERPASS = "https://overpass-api.de/api/interpreter"
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
 BOSTON = (42.3601, -71.0589)
 UA = {"User-Agent": "PokeManagerDemo/1.0"}
 
@@ -22,12 +22,17 @@ def shops_near(lat: float, lon: float, client: httpx.Client, radius_m: int = 100
                timeout: float = 20) -> list[dict]:
     query = (f'[out:json][timeout:15];nwr["shop"~"^(games|collector|toys|comics)$"]["name"]'
              f"(around:{int(radius_m)},{lat:.4f},{lon:.4f});out center 40;")
-    try:
-        r = client.post(OVERPASS, data={"data": query}, headers=UA, timeout=timeout)
-        r.raise_for_status()
-        elements = r.json()["elements"]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
-        raise ShopsError(type(e).__name__) from e
+    elements, err = None, None
+    for url in OVERPASS:  # the main server is often at capacity; the mirror serves the same data
+        try:
+            r = client.post(url, data={"data": query}, headers=UA, timeout=timeout)
+            r.raise_for_status()
+            elements = r.json()["elements"]
+            break
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+            err = e
+    if elements is None:
+        raise ShopsError(type(err).__name__) from err
     out = []
     for el in elements:
         tags = el.get("tags") or {}

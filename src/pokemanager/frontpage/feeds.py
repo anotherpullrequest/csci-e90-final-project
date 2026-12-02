@@ -1,5 +1,6 @@
 """RSS news for the front page: parse, merge, and pick the 'coming soon' drops."""
 import html
+import logging
 import re
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
@@ -7,6 +8,7 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 
+log = logging.getLogger(__name__)
 UA = {"User-Agent": "PokeManagerDemo/1.0"}
 FEEDS = [
     ("https://news.google.com/rss/search?q=pokemon+tcg&hl=en-US&gl=US&ceid=US:en", "Google News"),
@@ -75,7 +77,8 @@ def fetch_news(client: httpx.Client) -> list[dict]:
             r = client.get(url, headers=UA, timeout=15, follow_redirects=True)
             r.raise_for_status()
             lists.append(parse_rss(r.content, source))
-        except (httpx.HTTPError, FeedError):
+        except (httpx.HTTPError, FeedError) as e:
+            log.warning("feed failed url=%s error=%s", url, type(e).__name__)
             continue
     if not lists:
         raise FeedError("every feed failed")

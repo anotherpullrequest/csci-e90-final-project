@@ -74,3 +74,8 @@ def test_fetch_news_all_down_raises():
 def test_feeds_are_the_spec_urls():
     assert [u for u, _ in FEEDS] == ["https://news.google.com/rss/search?q=pokemon+tcg&hl=en-US&gl=US&ceid=US:en",
                                      "https://pokemonblog.com/feed/"]
+
+
+def test_fetch_news_logs_which_feed_failed(caplog):
+    fetch_news(_client(lambda u: 500 if "google" in u else 200))
+    assert "news.google.com" in caplog.text and "HTTPStatusError" in caplog.text
