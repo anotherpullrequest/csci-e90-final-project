@@ -113,3 +113,14 @@ def test_card_strip_hides_broken_images(client_no_auth):
 def test_top_cards_default_has_spares():
     import inspect
     assert inspect.signature(top_cards).parameters["n"].default == 12
+
+
+def test_landing_order_and_single_sign_in(client_no_auth):
+    html = client_no_auth.get("/").text
+    assert html.index("Identify from a photo") < html.index('class="card-strip"') < html.index("Latest Pokémon news")
+    assert "hero-btn" not in html and "openSignin()" not in html
+
+
+def test_accent_is_blue(client_no_auth):
+    html = client_no_auth.get("/").text
+    assert "--accent:#2563eb" in html and "--accent:#d62e2e" not in html
