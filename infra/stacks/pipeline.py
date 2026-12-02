@@ -89,3 +89,15 @@ class PipelineStack(cdk.Stack):
                            target=scheduler_targets.LambdaInvoke(refresh),
                            description="Record TCGplayer market prices daily")
         self.refresh_function = refresh
+
+        # Daily front-page content: news feeds and Boston card shops -> the frontpage table only.
+        front = lambda_.DockerImageFunction(
+            self, "RefreshFrontPage", code=image("refresh_front_page_handler"),
+            architecture=lambda_.Architecture.ARM_64, memory_size=512, timeout=cdk.Duration.minutes(2),
+            environment=env, retry_attempts=0)
+        tables["frontpage"].grant_read_write_data(front)
+        scheduler.Schedule(self, "DailyFrontPageRefresh",
+                           schedule=scheduler.ScheduleExpression.cron(minute="15", hour="6"),
+                           target=scheduler_targets.LambdaInvoke(front),
+                           description="Refresh front-page news and nearby shops daily")
+        cdk.CfnOutput(self, "RefreshFrontPageName", value=front.function_name)

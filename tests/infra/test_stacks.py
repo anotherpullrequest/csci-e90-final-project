@@ -29,7 +29,7 @@ def _image_fns(templates):
 
 def test_three_pipeline_functions_with_handlers(templates):
     fns = _image_fns(templates)
-    assert sorted(fns) == sorted(PHOTO_HANDLERS + [REFRESH])
+    assert sorted(fns) == sorted(PHOTO_HANDLERS + [REFRESH, "pokemanager.pipeline.handlers.refresh_front_page_handler"])
     for cmd in PHOTO_HANDLERS:
         props = fns[cmd][1]["Properties"]
         assert props["MemorySize"] == 1024 and props["Timeout"] == 120
@@ -73,7 +73,7 @@ def test_pipeline_can_invoke_bedrock(templates):
 
 
 def test_tables_have_expected_keys(templates):
-    templates.data.resource_count_is("AWS::DynamoDB::Table", 15)
+    templates.data.resource_count_is("AWS::DynamoDB::Table", 16)
     templates.data.has_resource_properties("AWS::DynamoDB::Table", {
         "KeySchema": [{"AttributeName": "user_sub", "KeyType": "HASH"}, {"AttributeName": "upload_id", "KeyType": "RANGE"}]})
     templates.data.has_resource_properties("AWS::DynamoDB::Table", {
@@ -125,3 +125,25 @@ def test_docker_assets_exclude_secrets():
     assert {".env", ".env.*", "*.pem"} <= set(ASSET_EXCLUDES)
     ignore = Path(".dockerignore").read_text().split()
     assert ".env" in ignore and "*.pem" in ignore
+
+
+FRONT = "pokemanager.pipeline.handlers.refresh_front_page_handler"
+
+
+def test_front_page_refresh_function_and_schedule(templates):
+    lid, fn = _image_fns(templates)[FRONT]
+    assert fn["Properties"]["Timeout"] == 120 and fn["Properties"]["MemorySize"] == 512
+    templates.pipeline.has_resource_properties("AWS::Scheduler::Schedule", {
+        "ScheduleExpression": "cron(15 6 * * ? *)", "Target": Match.object_like({"Arn": {"Fn::GetAtt": [lid, "Arn"]}})})
+    templates.pipeline.has_resource_properties("AWS::Lambda::EventInvokeConfig", {
+        "FunctionName": {"Ref": lid}, "MaximumRetryAttempts": 0})
+    templates.pipeline.has_output("RefreshFrontPageName", {})
+
+
+def test_front_page_refresh_iam_only_frontpage_table(templates):
+    role = _image_fns(templates)[FRONT][1]["Properties"]["Role"]["Fn::GetAtt"][0]
+    text = json.dumps([p for p in templates.pipeline.find_resources("AWS::IAM::Policy").values()
+                       if {"Ref": role} in p["Properties"]["Roles"]])
+    assert "Frontpage" in text
+    for forbidden in ("CatalogTable", "SessionsTable", "InventoryTable", "bedrock"):
+        assert forbidden not in text

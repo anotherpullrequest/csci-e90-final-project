@@ -45,6 +45,20 @@ def refresh_prices_handler(event, ctx):
     return {"day": today, **counts}
 
 
+def refresh_front_page_handler(event, ctx):
+    """Scheduled daily: news, drops and Boston card shops for the front page. Logs counts only."""
+    import time
+
+    import httpx
+
+    from pokemanager.frontpage.refresh import refresh_front_page
+
+    with httpx.Client() as client:
+        counts = refresh_front_page(_deps().repos, client, int(time.time()))
+    log.info("front page %s", counts)
+    return counts
+
+
 def _readable(cause: str) -> str:
     try:
         data = json.loads(cause)
