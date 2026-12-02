@@ -134,3 +134,9 @@ def test_runtime_client_puts_name_in_payload():
         return [e async for e in rc.stream("t", "s", "hi", name="Ash")]
     asyncio.run(run())
     assert seen["user_name"] == "Ash"
+
+
+def test_panel_has_close_button(chat, seeded):
+    html = chat.get("/").text
+    assert 'id="chat-close"' in html and 'aria-label="Close assistant"' in html
+    assert "has-chat" in html

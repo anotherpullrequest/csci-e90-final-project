@@ -44,6 +44,9 @@
     .chat.open .chat-toggle { display:none; }
     .chat-body { width:380px; max-width:100%; height:min(560px, 75vh); display:flex; flex-direction:column; background:var(--panel, var(--bg)); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.25); }
     .chat-body[hidden] { display:none; }
+    body.has-chat { padding-bottom:72px; }
+    .chat-head-actions { display:flex; align-items:center; gap:10px; }
+    .chat-close { background:none; border:0; color:inherit; font-size:22px; line-height:1; cursor:pointer; padding:0 4px; }
     .chat-head { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-bottom:1px solid var(--line); }
     .linkish { background:none; border:0; color:var(--accent); cursor:pointer; font:inherit; }
     .chat-log { flex:1; overflow:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
