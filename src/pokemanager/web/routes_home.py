@@ -94,15 +94,15 @@ def _coord(v: str | None, bound: float) -> float | None:
 
 @router.get("/nearby", response_class=HTMLResponse)
 def nearby(request: Request, lat: str | None = None, lon: str | None = None):
-    """Shops near the visitor. Coordinates are rounded to ~1 km and never stored or logged."""
+    """Shops near the visitor. Coordinates are rounded to ~1 km and never stored or logged.
+
+    Errors are 200 fragments: htmx 1.9 does not swap 4xx responses, so a 400/429 would leave the note stuck."""
     t = request.app.state.templates
     la, lo = _coord(lat, 90), _coord(lon, 180)
     if la is None or lo is None:
-        return t.TemplateResponse(request, "_shops.html", {"shops": [], "error": "That location didn't look right."},
-                                  status_code=400)
+        return t.TemplateResponse(request, "_shops.html", {"shops": [], "error": "That location didn't look right."})
     if _limited(_client_key(request), time.time()):
-        return t.TemplateResponse(request, "_shops.html", {"shops": [], "error": "Too many lookups; try again soon."},
-                                  status_code=429)
+        return t.TemplateResponse(request, "_shops.html", {"shops": [], "error": "Too many lookups; try again soon."})
     try:
         shops = shops_near(la, lo, _HTTP, timeout=6)
     except ShopsError:

@@ -74,7 +74,8 @@ def test_nearby_returns_fragment(client_no_auth, monkeypatch):
 @pytest.mark.parametrize("q", ["lat=abc&lon=1", "lat=95&lon=0", "lat=0&lon=181", "lat=nan&lon=0", "lat=1"])
 def test_nearby_rejects_bad_coords(client_no_auth, monkeypatch, q):
     monkeypatch.setattr(routes_home, "shops_near", lambda *a, **k: pytest.fail("called"))
-    assert client_no_auth.get(f"/nearby?{q}").status_code == 400
+    r = client_no_auth.get(f"/nearby?{q}")
+    assert r.status_code == 200 and "look right" in r.text  # htmx 1.9 only swaps 2xx, so errors are 200 fragments
 
 
 def test_nearby_failure_keeps_boston_note(client_no_auth, monkeypatch):
@@ -89,7 +90,9 @@ def test_nearby_rate_limited(client_no_auth, monkeypatch):
     monkeypatch.setattr(routes_home, "shops_near", lambda *a, **k: [])
     codes = [client_no_auth.get("/nearby?lat=40&lon=-70", headers={"X-Forwarded-For": "1.1.1.1, 9.9.9.9"}).status_code
              for _ in range(31)]
-    assert codes[:30] == [200] * 30 and codes[30] == 429
+    assert codes == [200] * 31
+    r = client_no_auth.get("/nearby?lat=40&lon=-70", headers={"X-Forwarded-For": "9.9.9.9"})
+    assert "Too many lookups" in r.text
     assert client_no_auth.get("/nearby?lat=40&lon=-70", headers={"X-Forwarded-For": "8.8.8.8"}).status_code == 200
 
 
