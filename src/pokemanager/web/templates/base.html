@@ -76,6 +76,13 @@
     .news li a:hover, .shops li a:hover { color:var(--accent); }
     .shops-title { font-size:15px; margin:16px 0 4px; }
     .small { font-size:12px; }
+    .signin { position:relative; }
+    .signin summary { list-style:none; }
+    .signin summary::-webkit-details-marker { display:none; }
+    .signin-panel { position:absolute; right:0; top:calc(100% + 8px); z-index:20; width:280px; max-width:calc(100vw - 32px); display:flex; flex-direction:column; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; box-shadow:0 8px 30px rgba(0,0,0,.2); }
+    .signin-panel label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+    .signin-panel input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+    .signin-error { color:var(--bad); font-size:13px; margin:0; }
     .hero { text-align:center; padding:40px 0 24px; }
     .hero h1 { font-size:32px; margin-bottom:12px; }
     .lead { font-size:17px; color:var(--muted); max-width:640px; margin:0 auto 20px; }
@@ -104,10 +111,31 @@
   <a class="brand" href="/">PokeManager</a>
   {% if user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/orders">Orders</a><a href="/news">News</a>{% if user.role == "admin" %}<a href="/admin/activity">Agent activity</a>{% endif %}
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
-  {% else %}<a class="btn" href="/login">Sign in</a>{% endif %}
+  {% else %}<details class="signin" id="signin">
+    <summary class="btn">Sign in</summary>
+    <form class="signin-panel" hx-post="/auth/password" hx-target="#signin-msg" hx-swap="innerHTML">
+      <label>Email <input type="email" name="email" autocomplete="username" required></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <input type="hidden" name="next" value="{{ request.url.path }}">
+      <div id="signin-msg" aria-live="polite"></div>
+      <button class="btn" type="submit">Sign in</button>
+      <a class="muted small" href="/login">Use the Cognito sign-in page</a>
+    </form>
+  </details>{% endif %}
   <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Color theme">Theme: Auto</button>
 </nav></header>
 <script>
+function openSignin() {
+  var d = document.getElementById("signin");
+  if (d) { d.open = true; var i = d.querySelector("input[name=email]"); if (i) i.focus(); window.scrollTo(0, 0); }
+}
+(function () {
+  var d = document.getElementById("signin");
+  if (!d) return;
+  d.addEventListener("toggle", function () { if (d.open) { var i = d.querySelector("input[name=email]"); if (i) i.focus(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") d.open = false; });
+  document.addEventListener("click", function (e) { if (d.open && !d.contains(e.target)) d.open = false; });
+})();
 (function () {
   var root = document.documentElement, btn = document.getElementById("theme-toggle");
   var order = ["auto", "light", "dark"], names = {auto: "Auto", light: "Light", dark: "Dark"};

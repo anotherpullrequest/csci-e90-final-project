@@ -69,3 +69,8 @@ def test_bucket_cors_limited_to_site(t):
 
 def test_site_url_output(t):
     t.has_output("SiteUrl", {})
+
+
+def test_web_client_allows_user_password(t):
+    t.has_resource_properties("AWS::Cognito::UserPoolClient", {
+        "ExplicitAuthFlows": Match.array_with(["ALLOW_USER_PASSWORD_AUTH", "ALLOW_ADMIN_USER_PASSWORD_AUTH"])})

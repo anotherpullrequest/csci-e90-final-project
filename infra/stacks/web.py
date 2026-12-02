@@ -66,7 +66,8 @@ class WebStack(cdk.Stack):
                 flows=cognito.OAuthFlows(authorization_code_grant=True),
                 scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL, cognito.OAuthScope.PROFILE],
                 callback_urls=[f"{site}/auth/callback"], logout_urls=[f"{site}/"]),
-            auth_flows=cognito.AuthFlow(admin_user_password=True),  # scenario runner signs in demo users
+            auth_flows=cognito.AuthFlow(admin_user_password=True,  # scenario runner signs in demo users
+                                        user_password=True),  # header sign-in dropdown
             prevent_user_existence_errors=True)
         self.user_pool_client = client
 
