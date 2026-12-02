@@ -75,7 +75,7 @@ def test_settings(**overrides):
     from pokemanager.config import Settings
     base = dict(region="us-east-1", bedrock_model_id="model", kb_id=None, photos_bucket="photos",
                 table_catalog="catalog", table_prices="prices", table_uploads="uploads", table_inventory="inventory",
-                table_grading="grading", table_sessions="sessions", table_price_history="price_history", table_listings="listings", table_wallets="wallets", table_market_orders="market_orders", table_grading_orders="grading_orders", table_shop_orders="shop_orders", table_returns="returns", table_pending_confirmations="pending_confirmations", table_decisions="decisions", cognito_domain="auth.example.com",
+                table_grading="grading", table_sessions="sessions", table_price_history="price_history", table_listings="listings", table_wallets="wallets", table_market_orders="market_orders", table_grading_orders="grading_orders", table_shop_orders="shop_orders", table_returns="returns", table_pending_confirmations="pending_confirmations", table_decisions="decisions", table_frontpage="frontpage", cognito_domain="auth.example.com",
                 cognito_client_id="client", cognito_user_pool_id="us-east-1_abc", base_url="https://testserver",
                 session_secret="s" * 48)
     return Settings(**{**base, **overrides})
