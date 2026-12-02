@@ -30,7 +30,8 @@ def collection(request: Request, user: User | None = Depends(optional_user),
 
     Filters: `filter=set:<id>|series:<id>` (from the select) or plain `set=` / `series=`; `missing=1`."""
     if user is None:
-        return request.app.state.templates.TemplateResponse(request, "landing.html", {"user": None})
+        from pokemanager.web.routes_home import render_home
+        return render_home(request, None)
     kind, _, value = filter_.partition(":")
     set_id = value if kind == "set" else set_
     series_id = value if kind == "series" else series

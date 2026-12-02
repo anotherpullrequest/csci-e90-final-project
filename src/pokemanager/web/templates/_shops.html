@@ -1,0 +1,11 @@
+{% if error %}<p class="muted">{{ error }}</p>{% endif %}
+{% if shops %}
+<h3 class="shops-title">Card shops near {{ place or "Boston" }}</h3>
+<ul class="shops">
+  {% for s in shops %}
+  <li><a href="{{ s.osm_url }}" target="_blank" rel="noopener">{{ s.name }}</a>
+    <span class="muted">{{ "%.1f"|format(s.distance_km) }} km{% if s.address %} · {{ s.address }}{% endif %}</span></li>
+  {% endfor %}
+</ul>
+<p class="muted small">Shop data © OpenStreetMap contributors.</p>
+{% elif nearby %}<p class="muted">No card or game shops found within 10 km of you.</p>{% endif %}

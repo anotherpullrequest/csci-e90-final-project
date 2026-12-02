@@ -1,12 +1,48 @@
 {% extends "base.html" %}
 {% block title %}PokeManager · Pokémon card collection manager{% endblock %}
 {% block content %}
+{% if not user %}
 <section class="hero">
   <h1>Your Pokémon cards, priced like a portfolio</h1>
   <p class="lead">Snap a photo of a card. PokeManager identifies it, estimates its grade, tells you whether grading
     is worth the fee, and tracks what your whole collection is worth over time.</p>
-  <p><a class="btn hero-btn" href="/login">Sign in</a></p>
+  <p><button class="btn hero-btn" type="button" onclick="openSignin()">Sign in</button></p>
 </section>
+{% endif %}
+{% if cards %}
+<div class="card-strip" aria-label="Most valuable cards in the catalog">
+  {% for c in cards %}<img src="{{ c.image_url }}" alt="{{ c.name }}" loading="lazy" width="150" height="206">{% endfor %}
+</div>
+{% endif %}
+<div class="home-grid">
+  <section class="panel">
+    <h2>Latest Pokémon news</h2>
+    {% if news %}
+    <ul class="news">
+      {% for n in news %}
+      <li><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.title }}</a>
+        <span class="muted">{{ n.source }}{% if n.published|ago %} · {{ n.published|ago }}{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% if news_updated %}<p class="muted small">Updated {{ news_updated|datetime }} UTC</p>{% endif %}
+    {% else %}<p class="muted">News is on its way — check back soon.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Drops coming soon</h2>
+    {% if drops %}
+    <ul class="news">
+      {% for d in drops %}
+      <li><a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.title }}</a>
+        <span class="muted">{{ d.source }}{% if d.published|ago %} · {{ d.published|ago }}{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">No release news yet — check back soon.</p>{% endif %}
+    <div id="shops">{% with place="Boston" %}{% include "_shops.html" %}{% endwith %}</div>
+    <p><button class="btn secondary" type="button" id="locate">Use my location</button>
+      <span class="muted small" id="locate-note"></span></p>
+  </section>
+</div>
+{% if not user %}
 <div class="features">
   <div class="panel">
     <h2>Identify from a photo</h2>
@@ -24,6 +60,18 @@
       year or all time.</p>
   </div>
 </div>
+{% endif %}
 <p class="muted footnote">A demo built for Harvard Extension CSCI E-90. Demo accounts only;
-  prices before the launch date are sample data.</p>
+  prices before the launch date are sample data. Headlines link to their publishers.</p>
+<script>
+document.getElementById("locate").addEventListener("click", function () {
+  var note = document.getElementById("locate-note");
+  if (!navigator.geolocation) { note.textContent = "Your browser can't share location. Showing Boston."; return; }
+  note.textContent = "Finding shops near you…";
+  navigator.geolocation.getCurrentPosition(function (p) {
+    note.textContent = "";
+    htmx.ajax("GET", "/nearby?lat=" + p.coords.latitude.toFixed(2) + "&lon=" + p.coords.longitude.toFixed(2), "#shops");
+  }, function () { note.textContent = "Location not shared. Showing Boston."; }, {timeout: 8000, maximumAge: 600000});
+});
+</script>
 {% endblock %}

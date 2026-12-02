@@ -66,6 +66,16 @@
     .set-progress { margin:0 0 16px; font-size:14px; }
     .progress { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:4px; max-width:420px; }
     .progress span { display:block; height:100%; background:var(--accent); }
+    .card-strip { display:flex; gap:12px; overflow-x:auto; padding:4px 2px 12px; margin-bottom:16px; scroll-snap-type:x mandatory; }
+    .card-strip img { flex:0 0 auto; width:150px; height:auto; aspect-ratio:600/825; border-radius:8px; background:var(--line); scroll-snap-align:start; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+    .home-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:16px; }
+    .home-grid h2 { margin-top:0; font-size:19px; }
+    .news, .shops { list-style:none; padding:0; margin:0 0 8px; }
+    .news li, .shops li { padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+    .news li a, .shops li a { color:var(--ink); font-weight:600; text-decoration:none; display:block; }
+    .news li a:hover, .shops li a:hover { color:var(--accent); }
+    .shops-title { font-size:15px; margin:16px 0 4px; }
+    .small { font-size:12px; }
     .hero { text-align:center; padding:40px 0 24px; }
     .hero h1 { font-size:32px; margin-bottom:12px; }
     .lead { font-size:17px; color:var(--muted); max-width:640px; margin:0 auto 20px; }
@@ -92,7 +102,7 @@
 <body>
 <header><nav>
   <a class="brand" href="/">PokeManager</a>
-  {% if user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/orders">Orders</a>{% if user.role == "admin" %}<a href="/admin/activity">Agent activity</a>{% endif %}
+  {% if user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/orders">Orders</a><a href="/news">News</a>{% if user.role == "admin" %}<a href="/admin/activity">Agent activity</a>{% endif %}
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
   {% else %}<a class="btn" href="/login">Sign in</a>{% endif %}
   <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Color theme">Theme: Auto</button>
