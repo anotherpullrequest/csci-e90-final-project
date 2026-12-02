@@ -42,4 +42,4 @@ def test_shops_near_falls_back_to_mirror():
         hosts.append(req.url.host)
         return httpx.Response(504) if req.url.host == "overpass-api.de" else httpx.Response(200, json=OVERPASS)
     out = shops_near(*BOSTON, httpx.Client(transport=httpx.MockTransport(handler)))
-    assert hosts == ["overpass-api.de", "overpass.kumi.systems"] and out
+    assert hosts == ["overpass-api.de", "maps.mail.ru"] and out

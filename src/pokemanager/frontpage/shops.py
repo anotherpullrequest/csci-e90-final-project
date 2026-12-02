@@ -3,7 +3,8 @@ import math
 
 import httpx
 
-OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+OVERPASS = ("https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            "https://overpass.kumi.systems/api/interpreter")
 BOSTON = (42.3601, -71.0589)
 UA = {"User-Agent": "PokeManagerDemo/1.0"}
 
