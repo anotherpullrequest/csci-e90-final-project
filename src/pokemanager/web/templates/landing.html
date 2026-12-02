@@ -28,8 +28,10 @@
 </div>
 {% endif %}
 {% if cards %}
+<h2 style="margin:24px 0 2px">Most valuable cards right now</h2>
+<p class="muted" style="margin:0 0 8px">The highest-priced cards in the PokeManager catalog, by today's raw market price. Hover a card for its name.</p>
 <div class="card-strip" aria-label="Most valuable cards in the catalog">
-  {% for c in cards %}<img src="{{ c.image_url }}" alt="{{ c.name }}" loading="lazy" width="150" height="206" onerror="this.remove()">{% endfor %}
+  {% for c in cards %}<img src="{{ c.image_url }}" alt="{{ c.name }}" title="{{ c.name }} · {{ c.set_name }}" loading="lazy" width="150" height="206" onerror="this.remove()">{% endfor %}
 </div>
 {% endif %}
 <div class="home-grid">

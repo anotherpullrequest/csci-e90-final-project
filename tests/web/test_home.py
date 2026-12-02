@@ -124,3 +124,10 @@ def test_landing_order_and_single_sign_in(client_no_auth):
 def test_accent_is_blue(client_no_auth):
     html = client_no_auth.get("/").text
     assert "--accent:#2563eb" in html and "--accent:#d62e2e" not in html
+
+
+def test_card_strip_has_title_and_names(client_no_auth):
+    html = client_no_auth.get("/").text
+    assert "Most valuable cards right now" in html
+    assert html.index("Most valuable cards right now") < html.index('class="card-strip"')
+    assert 'title="' in html[html.index('class="card-strip"'):]
