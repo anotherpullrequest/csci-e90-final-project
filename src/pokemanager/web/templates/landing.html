@@ -11,7 +11,7 @@
 {% endif %}
 {% if cards %}
 <div class="card-strip" aria-label="Most valuable cards in the catalog">
-  {% for c in cards %}<img src="{{ c.image_url }}" alt="{{ c.name }}" loading="lazy" width="150" height="206">{% endfor %}
+  {% for c in cards %}<img src="{{ c.image_url }}" alt="{{ c.name }}" loading="lazy" width="150" height="206" onerror="this.remove()">{% endfor %}
 </div>
 {% endif %}
 <div class="home-grid">

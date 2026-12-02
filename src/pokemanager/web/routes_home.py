@@ -20,7 +20,7 @@ _HITS: dict[str, deque] = defaultdict(deque)
 _HTTP = httpx.Client()
 
 
-def top_cards(repos, n: int = 8) -> list:
+def top_cards(repos, n: int = 12) -> list:
     """Highest-priced catalog cards that have an image, cached in process for 10 minutes."""
     hit = _TOP.get(n)
     if hit and hit[0] > time.time():

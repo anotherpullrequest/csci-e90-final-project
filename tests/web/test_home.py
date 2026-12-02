@@ -103,3 +103,13 @@ def test_ago_filter():
     assert ago((now - timedelta(days=3)).isoformat(), now) == "3 days ago"
     assert ago((now - timedelta(hours=1)).isoformat(), now) == "1 hour ago"
     assert ago("garbage", now) == ""
+
+
+def test_card_strip_hides_broken_images(client_no_auth):
+    html = client_no_auth.get("/").text
+    assert 'onerror="this.remove()"' in html
+
+
+def test_top_cards_default_has_spares():
+    import inspect
+    assert inspect.signature(top_cards).parameters["n"].default == 12
