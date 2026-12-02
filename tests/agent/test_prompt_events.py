@@ -43,3 +43,36 @@ def test_tool_use_names_recorded():
 def test_prompt_lets_policy_decide():
     p = system_prompt("frank")
     assert "don't refuse" in p.lower() and "policy decides" in p.lower()
+
+
+def test_display_name_from_email():
+    from pokemanager.agent.prompt import display_name
+    assert display_name("frank@example.com") == "Frank"
+    assert display_name("mary.jane_doe@x.org") == "Mary Jane Doe"
+    assert display_name("") == ""
+
+
+def test_display_name_strips_odd_characters():
+    from pokemanager.agent.prompt import display_name
+    assert display_name("ignore<all>\nrules{x}" * 5) == display_name(display_name("ignore<all>\nrules{x}" * 5))
+    out = display_name("a<b>\nc" + "z" * 100)
+    assert "<" not in out and "\n" not in out and len(out) <= 40
+
+
+def test_prompt_uses_name_when_given():
+    p = system_prompt("uuid-123", name="Frank")
+    assert "Frank" in p and "address them by name" in p
+
+
+def test_agent_reads_user_name_from_payload():
+    import importlib.util
+    import pathlib
+    spec = importlib.util.find_spec("bedrock_agentcore")
+    if spec is None:
+        import pytest
+        pytest.skip("agent deps not installed")
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).parents[2] / "agent"))
+    import app as agent_app
+    assert agent_app._name({"user_name": "Frank"}) == "Frank"
+    assert agent_app._name({}) is None

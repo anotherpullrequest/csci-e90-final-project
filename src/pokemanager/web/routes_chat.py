@@ -6,6 +6,7 @@ import uuid
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, StreamingResponse
 
+from pokemanager.agent.prompt import display_name
 from pokemanager.gateway.rules import kebab
 from pokemanager.models import User
 from pokemanager.web.app import money
@@ -131,7 +132,7 @@ async def stream(turn: str, request: Request, user: User = Depends(current_user)
 
     async def gen():
         try:
-            async for e in runtime.stream(token, session_id, message):
+            async for e in runtime.stream(token, session_id, message, name=display_name(user.email)):
                 kind = e.get("type")
                 if kind == "text":
                     yield _sse("text", json.dumps(e.get("text", "")))

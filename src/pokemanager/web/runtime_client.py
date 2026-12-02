@@ -13,11 +13,13 @@ class RuntimeClient:
         self.url = f"https://bedrock-agentcore.{region}.amazonaws.com/runtimes/{arn}/invocations?qualifier=DEFAULT"
         self.http = http
 
-    async def stream(self, token: str, session_id: str, message: str) -> AsyncIterator[dict]:
+    async def stream(self, token: str, session_id: str, message: str,
+                     name: str | None = None) -> AsyncIterator[dict]:
         headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                    "Accept": "text/event-stream", "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": session_id,
                    "X-Amzn-Bedrock-AgentCore-Runtime-Custom-X-Pm-Session": session_id}
-        async with self.http.stream("POST", self.url, json={"prompt": message, "session_id": session_id},
+        async with self.http.stream("POST", self.url, json={"prompt": message, "session_id": session_id,
+                                                          "user_name": name or ""},
                                     headers=headers, timeout=httpx.Timeout(120, connect=10)) as r:
             if r.status_code >= 400:
                 raise RuntimeError(f"runtime HTTP {r.status_code}")
