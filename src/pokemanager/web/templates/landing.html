@@ -67,11 +67,11 @@
 document.getElementById("locate").addEventListener("click", function () {
   var note = document.getElementById("locate-note");
   if (!navigator.geolocation) { note.textContent = "Your browser can't share location. Showing Boston."; return; }
-  note.textContent = "Finding shops near you…";
+  note.textContent = "Finding shops near you… this can take a few seconds.";
   navigator.geolocation.getCurrentPosition(function (p) {
     note.textContent = "";
     htmx.ajax("GET", "/nearby?lat=" + p.coords.latitude.toFixed(2) + "&lon=" + p.coords.longitude.toFixed(2), "#shops");
-  }, function () { note.textContent = "Location not shared. Showing Boston."; }, {timeout: 8000, maximumAge: 600000});
+  }, function () { note.textContent = "Location not shared. Showing Boston."; }, {timeout: 10000, maximumAge: 600000});
 });
 </script>
 {% endblock %}

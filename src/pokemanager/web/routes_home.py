@@ -104,7 +104,7 @@ def nearby(request: Request, lat: str | None = None, lon: str | None = None):
     if _limited(_client_key(request), time.time()):
         return t.TemplateResponse(request, "_shops.html", {"shops": [], "error": "Too many lookups; try again soon."})
     try:
-        shops = shops_near(la, lo, _HTTP, timeout=6)
+        shops = shops_near(la, lo, _HTTP, timeout=12)
     except ShopsError:
         return t.TemplateResponse(request, "_shops.html", {
             "shops": [], "error": "We couldn't reach the map service. Showing Boston instead — reload to try again."})

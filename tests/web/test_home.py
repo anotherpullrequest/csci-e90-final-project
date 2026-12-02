@@ -68,7 +68,7 @@ def test_nearby_returns_fragment(client_no_auth, monkeypatch):
     monkeypatch.setattr(routes_home, "shops_near", fake)
     r = client_no_auth.get("/nearby?lat=42.3612345&lon=-71.0598765")
     assert r.status_code == 200 and "Close Cards" in r.text and "near you" in r.text
-    assert (seen["lat"], seen["lon"], seen["timeout"]) == (42.36, -71.06, 6)
+    assert (seen["lat"], seen["lon"], seen["timeout"]) == (42.36, -71.06, 12)
 
 
 @pytest.mark.parametrize("q", ["lat=abc&lon=1", "lat=95&lon=0", "lat=0&lon=181", "lat=nan&lon=0", "lat=1"])
