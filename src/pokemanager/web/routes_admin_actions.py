@@ -113,7 +113,8 @@ def usage_stats(rows: list[dict], orders: list, returns: list, now: int) -> dict
     calls = [r for r in rows if r.get("tool") != "admin_override"]
 
     def sessions(window):
-        return len({(r["user_sub"], r.get("session_id")) for r in calls if window is None or int(r["ts"]) >= now - window})
+        return len({(r["user_sub"], r.get("session_id")) for r in calls
+                    if window is None or int(r["ts"]) >= now - window})
     today = datetime.fromtimestamp(now, timezone.utc).date()
     days = [(today - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
     daily = {d: {"day": d, "allow": 0, "deny": 0} for d in days}

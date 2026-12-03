@@ -137,7 +137,7 @@
   <span class="who">{{ user.email }} · admin</span><a href="/logout">Sign out</a>
   {% elif user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/orders">Orders</a><a href="/news">News</a><a href="/architecture">Architecture</a>
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
-  {% else %}<details class="signin" id="signin">
+  {% else %}<a href="/architecture">Architecture</a><details class="signin" id="signin">
     <summary class="btn">Sign in</summary>
     <form class="signin-panel" hx-post="/auth/password" hx-target="#signin-msg" hx-swap="innerHTML">
       <label>Email <input type="email" name="email" autocomplete="username" required></label>

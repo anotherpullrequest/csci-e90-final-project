@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Architecture · PokeManager{% endblock %}
+{% block content %}
+<h1>AWS architecture</h1>
+<p class="muted">How PokeManager is built on AWS: the web app, sign-in, data, scheduled jobs, and the governed AI assistant.</p>
+<figure class="panel" style="margin:0">
+  <img src="/static/architecture.svg" alt="PokeManager architecture diagram: web app, Cognito, DynamoDB, Lambda jobs, Bedrock and AgentCore Runtime, Gateway and Cedar policy" style="max-width:100%;height:auto;display:block;background:#fff;border-radius:8px">
+</figure>
+<h2>What each part does</h2>
+<dl class="panel">
+  {% for name, role in services %}<dt><strong>{{ name }}</strong></dt><dd>{{ role }}</dd>{% endfor %}
+</dl>
+{% endblock %}
