@@ -87,6 +87,7 @@ def test_admin_nav_has_no_collection_or_chat(admin):
     page = admin.get("/admin").text
     assert 'id="chat-panel"' not in page and 'href="/add"' not in page
     assert 'href="/admin/approvals"' in page and 'href="/admin/usage"' in page and 'href="/architecture"' in page
+    assert 'href="/news"' not in page
 
 
 def test_old_activity_url_redirects(admin):
