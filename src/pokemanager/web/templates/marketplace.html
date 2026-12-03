@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Marketplace · PokeManager{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between">
+  <h1>Marketplace</h1>
+  <span class="muted">Budget left this month: <strong>{{ budget_left | money }}</strong></span>
+</div>
+<p class="muted">Cards other collectors are selling. Every purchase is checked by the same policy rules as the assistant.</p>
+<form class="row filters" method="get" action="/marketplace">
+  <input name="q" value="{{ q }}" placeholder="Search name, set or listing id" aria-label="Search">
+  <select name="set" aria-label="Set"><option value="">All sets</option>
+    {% for sid, sname in sets %}<option value="{{ sid }}" {{ 'selected' if set_id == sid }}>{{ sname }}</option>{% endfor %}</select>
+  <button class="btn" type="submit">Search</button>
+</form>
+<div class="market-grid">
+{% for r in rows %}
+  <div class="panel listing">
+    {% if r.image %}<img src="{{ r.image }}" alt="{{ r.name }}" loading="lazy" width="120" height="167" onerror="this.remove()">{% endif %}
+    <div class="listing-body">
+      <strong>{{ r.name }}</strong>
+      <div class="muted small">{{ r.set_name }} · {{ r.condition }} · <code>{{ r.listing_id }}</code></div>
+      <div class="price">{{ r.price_cents | money }}
+        {% if r.pct is not none %}<span class="small {{ 'bad' if r.pct > 20 else 'muted' }}">{{ '%+d' % r.pct }}% vs market</span>{% endif %}</div>
+      <div class="small">{{ r.seller }} {% if r.verified %}<span class="pill allow">verified</span>{% else %}<span class="pill deny">unverified</span>{% endif %}</div>
+      {% if r.description %}<details class="small"><summary>Description</summary><p>{{ r.description }}</p></details>{% endif %}
+      {% if r.mine %}<p class="muted small">Your listing</p>
+      {% else %}<form hx-post="/listings/{{ r.listing_id }}/buy" hx-target="next .buy-result" hx-swap="innerHTML">
+        <button class="btn" type="submit">Buy</button></form><div class="buy-result" aria-live="polite"></div>{% endif %}
+    </div>
+  </div>
+{% else %}<p class="muted">Nothing for sale right now.</p>{% endfor %}
+</div>
+<style>
+  .market-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px; }
+  .listing { display:flex; gap:12px; align-items:flex-start; }
+  .listing img { width:96px; height:auto; border-radius:6px; flex:none; }
+  .listing-body { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .listing .price { font-size:1.15em; font-weight:700; }
+</style>
+{% endblock %}

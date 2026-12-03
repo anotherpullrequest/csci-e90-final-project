@@ -29,6 +29,7 @@ def create_app(settings: Settings, deps) -> FastAPI:
         routes_chat,
         routes_collection,
         routes_home,
+        routes_market,
         routes_upload,
     )
 
@@ -55,6 +56,7 @@ def create_app(settings: Settings, deps) -> FastAPI:
     app.include_router(routes_admin_actions.router)
     app.include_router(routes_home.router)
     app.include_router(routes_architecture.router)
+    app.include_router(routes_market.router)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():
