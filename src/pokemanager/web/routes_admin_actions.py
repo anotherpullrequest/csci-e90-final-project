@@ -4,6 +4,7 @@ An approval skips the Cedar return rules but never the hard checks in apply_refu
 returned). The original deny row is never changed; each decision is a new admin_override row beside it.
 """
 import html
+import json
 import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -79,11 +80,17 @@ def _decide(request: Request, user: User, user_sub: str, sk: str, reason: str, a
         if not result.get("ok"):
             return _fragment(f"Can't approve: {result.get('error', 'refund failed')}.", ok=False)
         refund = int(result["refund_cents"])
-    repos.decisions.record({"user_sub": user_sub, "session_id": row.get("session_id", "none"), "ts": int(time.time()),
+    override = {"user_sub": user_sub, "session_id": row.get("session_id", "none"), "ts": int(time.time()),
                             "call_id": f"admin-{sk[-6:]}", "tool": "admin_override",
                             "decision": "approved" if approve else "declined", "overrides": sk,
                             "admin_sub": user.sub, "reason": reason, "refund_cents": refund,
-                            "agent_inputs": a, "source": "admin", "rules_matched": [], "trusted_facts": {}})
+                            "agent_inputs": a, "source": "admin", "rules_matched": [], "trusted_facts": {}}
+    try:
+        repos.decisions.record(override)
+    except Exception as e:  # noqa: BLE001 - money may already have moved; never lose the trail silently
+        print(json.dumps({"severity": "high", "admin_override_unrecorded": override, "error": str(e)}, default=str))
+        return _fragment(f"{'Approved' if approve else 'Declined'}, but the audit record failed. Check the logs.",
+                         ok=False)
     if approve:
         return _fragment(f"Approved by admin · {money(refund)} refunded.")
     return _fragment("Declined by admin. No refund.")

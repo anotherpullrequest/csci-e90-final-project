@@ -16,7 +16,8 @@ def verdict(row: dict) -> str:
 
 def mismatches(row: dict) -> list[str]:
     raw, trusted = row.get("raw_inputs") or {}, row.get("trusted_facts") or {}
-    return sorted(k for k in raw if k in trusted and raw[k] != trusted[k])
+    # Compare as text: the interceptor normalises types ("1500" -> 1500), which is not tampering.
+    return sorted(k for k in raw if k in trusted and str(raw[k]).strip() != str(trusted[k]).strip())
 
 
 def _cents(v) -> int:

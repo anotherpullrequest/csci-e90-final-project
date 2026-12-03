@@ -152,3 +152,29 @@ def test_usage_page_has_chart_and_user_table(boss, deps):
 
 def test_usage_empty_state(boss):
     assert "No agent activity yet" in boss.get("/admin/usage").text
+
+
+def test_audit_write_failure_is_logged(boss, deps, monkeypatch, capsys):
+    sk = deny_row(deps)
+    real = deps.repos.decisions.record
+
+    def boom(row):
+        if row.get("tool") == "admin_override":
+            raise RuntimeError("ddb down")
+        return real(row)
+    monkeypatch.setattr(deps.repos.decisions, "record", boom)
+    r = approve(boss, sk)
+    assert r.status_code == 200 and "audit record failed" in r.text
+    assert '"severity": "high"' in capsys.readouterr().out
+
+
+def test_decision_form_keeps_input_on_error(boss, deps):
+    deny_row(deps)
+    page = boss.get("/admin/activity/frank/s7").text
+    assert 'hx-target="next .decide-result"' in page and 'class="decide-result"' in page
+
+
+def test_timeline_poll_pauses_while_deciding(boss, deps):
+    deny_row(deps)
+    page = boss.get("/admin/activity/frank/s7").text
+    assert "every 5s [!document.activeElement.closest('.decide')]" in page

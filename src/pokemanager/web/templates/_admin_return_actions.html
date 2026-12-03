@@ -1,8 +1,10 @@
 {% if c.approvable %}
-<form class="row decide" hx-post="/admin/returns/approve" hx-target="this" hx-swap="outerHTML">
+<form class="row decide" hx-post="/admin/returns/approve" hx-target="next .decide-result" hx-swap="innerHTML">
   <input type="hidden" name="user_sub" value="{{ sub }}"><input type="hidden" name="sk" value="{{ c.sk }}">
   <input name="reason" maxlength="200" required placeholder="Reason for your decision" aria-label="Reason">
   <button class="btn" type="submit">Approve exception</button>
-  <button class="linkish" type="submit" hx-post="/admin/returns/decline">Decline</button>
+  <button class="linkish" type="button" hx-post="/admin/returns/decline" hx-include="closest form"
+          hx-target="next .decide-result" hx-swap="innerHTML">Decline</button>
 </form>
+<div class="decide-result" aria-live="polite"></div>
 {% else %}<p class="muted">Not approvable: this rule can't be overridden.</p>{% endif %}

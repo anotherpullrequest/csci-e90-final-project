@@ -1,7 +1,7 @@
 {% extends "_bare.html" if partial else "base.html" %}
 {% block title %}Session · Agent activity{% endblock %}
 {% block content %}
-<div id="activity" hx-get="{{ refresh_url }}" hx-trigger="every 5s" hx-select="#activity" hx-swap="outerHTML">
+<div id="activity" hx-get="{{ refresh_url }}" hx-trigger="every 5s [!document.activeElement.closest('.decide')]" hx-select="#activity" hx-swap="outerHTML">
 <p><a href="/admin/activity/{{ sub }}">← {{ email }}</a> · <a href="/admin">All activity</a></p>
 <h1>Session <span class="muted" style="font-size:.6em">{{ session_id }}</span></h1>
 <ol class="timeline">

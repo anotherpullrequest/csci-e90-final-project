@@ -46,3 +46,8 @@ def test_override_row_is_high():
 
 def test_old_row_without_raw_inputs():
     assert risk({"tool": "get_orders", "decision": "allow"}) == ("low", [])
+
+
+def test_type_normalisation_is_not_a_mismatch():
+    r = row(raw_inputs={"ask_cents": "1500"}, trusted_facts={"ask_cents": 1500})
+    assert mismatches(r) == [] and risk(r)[0] == "low"
