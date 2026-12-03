@@ -47,10 +47,7 @@ def overrides_by_target(rows: list[dict]) -> dict[str, dict]:
 
 
 def pending_count(deps) -> int:
-    try:
-        from pokemanager.web.routes_admin_actions import pending_returns
-    except ImportError:
-        return 0
+    from pokemanager.web.routes_admin_actions import pending_returns
     return len(pending_returns(deps.repos, deps.repos.decisions.all_rows()))
 
 
@@ -127,6 +124,7 @@ def session(sub: str, session_id: str, request: Request, user: User = Depends(re
     rows = repo.session(sub, session_id)
     overrides = overrides_by_target(rows)
     region = request.app.state.settings.region
-    calls = [decorate(r, overrides, region) for r in rows]
+    from pokemanager.web.routes_admin_actions import approvable
+    calls = [{**decorate(r, overrides, region), "approvable": approvable(r)} for r in rows]
     return _render(request, "admin_session.html", {"user": user, "sub": sub, "email": emails.get(sub, sub),
                                                    "session_id": session_id, "calls": calls})

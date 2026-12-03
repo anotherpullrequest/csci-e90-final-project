@@ -219,6 +219,10 @@ class DecisionsRepo(_Repo):
             item["session_id"] = "none"
         self.table.put_item(Item=to_ddb(item))
 
+    def get(self, user_sub: str, sk: str) -> dict | None:
+        item = self.table.get_item(Key={"pk": f"user#{user_sub}", "sk": sk}).get("Item")
+        return from_ddb(item) if item else None
+
     def _user_rows(self, user_sub: str) -> list[dict]:
         rows = _query_all(self.table, KeyConditionExpression=Key("pk").eq(f"user#{user_sub}"))
         return [from_ddb(r) for r in rows]

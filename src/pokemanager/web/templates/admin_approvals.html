@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Approvals · PokeManager{% endblock %}
+{% block content %}
+<h1>Waiting for review</h1>
+<p class="muted">Returns the policy denied that a person may approve as an exception. Open one to see the session and decide.</p>
+<table class="panel">
+  <tr><th>When (UTC)</th><th>User</th><th>Order · item</th><th>Denied by</th><th></th></tr>
+  {% for r in items %}
+  <tr><td>{{ r.ts | int | datetime }}</td><td>{{ emails.get(r.user_sub, r.user_sub) }}</td>
+      <td>{{ r.agent_inputs.order_id }} · {{ r.agent_inputs.item_id }}</td>
+      <td>{{ r.rules_matched | map("replace", "_", "-") | join(", ") }}</td>
+      <td><a href="/admin/activity/{{ r.user_sub }}/{{ r.session_id }}#call-{{ r.sk }}">Review →</a></td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Nothing waiting for review.</td></tr>{% endfor %}
+</table>
+{% endblock %}

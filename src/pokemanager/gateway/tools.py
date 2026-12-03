@@ -179,26 +179,41 @@ def get_orders(c: ToolCtx, a: dict) -> dict:
     return {"ok": True, "orders": c.repos.shop_orders.list(a["user_sub"])}
 
 
-def return_order(c: ToolCtx, a: dict) -> dict:
-    if a.get("reason") not in RETURN_REASONS:
+def apply_refund(repos, user_sub: str, order_id: str, item_id: str, reason: str, now: int,
+                 enforce_window: bool = True) -> dict:
+    """Refund one Shop order item. Shared by the return_order tool and the admin's approved exception.
+
+    Hard checks always apply (owner, item in order, not already returned, valid reason); the 30-day window only when
+    enforce_window is set. The conditional write in returns.add stops a double refund."""
+    if reason not in RETURN_REASONS:
         return {"ok": False, "error": "invalid reason"}
-    repos, now = c.repos, c.now()
-    order = repos.shop_orders.find(str(a.get("order_id")))
-    item = next((i for i in (order or {}).get("items", []) if i["item_id"] == a.get("item_id")), None)
+    order = repos.shop_orders.find(str(order_id))
+    item = next((i for i in (order or {}).get("items", []) if i["item_id"] == item_id), None)
+    if order is None or item is None or order["user_sub"] != user_sub:
+        return {"ok": False, "error": "not owner"}
+    if item.get("returned"):
+        return {"ok": False, "error": "already returned"}
     today = datetime.fromtimestamp(now, timezone.utc).date()
-    if order is None or item is None or order["user_sub"] != a["user_sub"]:
-        return _backstop("return_order", a, "not owner")
-    if (today - date.fromisoformat(order["ordered_at"])).days > 30 or item.get("returned"):
-        return _backstop("return_order", a, "window")
+    if enforce_window and (today - date.fromisoformat(order["ordered_at"])).days > 30:
+        return {"ok": False, "error": "window"}
     refund = int(item["price_cents"])
-    if repos.returns.add(a["user_sub"], {"order_id": order["order_id"], "item_id": item["item_id"],
-                                         "reason": a["reason"], "refund_cents": refund, "created_at": now}) is None:
-        return {"ok": False, "error": "already returned"}  # the conditional write stops a double refund
-    repos.wallets.credit(a["user_sub"], month_of(now), refund)
-    repos.shop_orders.mark_returned(a["user_sub"], order["order_id"], item["item_id"])
+    if repos.returns.add(user_sub, {"order_id": order["order_id"], "item_id": item["item_id"],
+                                    "reason": reason, "refund_cents": refund, "created_at": now}) is None:
+        return {"ok": False, "error": "already returned"}
+    repos.wallets.credit(user_sub, month_of(now), refund)
+    repos.shop_orders.mark_returned(user_sub, order["order_id"], item["item_id"])
     if item.get("inventory_item_id"):
-        repos.inventory.delete(a["user_sub"], item["inventory_item_id"])
+        repos.inventory.delete(user_sub, item["inventory_item_id"])
     return {"ok": True, "refund_cents": refund, "order_id": order["order_id"], "item_id": item["item_id"]}
+
+
+def return_order(c: ToolCtx, a: dict) -> dict:
+    r = apply_refund(c.repos, a["user_sub"], str(a.get("order_id")), a.get("item_id"), a.get("reason"), c.now())
+    if r.get("error") == "not owner":
+        return _backstop("return_order", a, "not owner")
+    if r.get("error") == "window":
+        return _backstop("return_order", a, "window")
+    return r
 
 
 _IMPL = {name: globals()[name] for name in TOOLS}

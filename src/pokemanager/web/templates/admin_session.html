@@ -14,7 +14,7 @@
     {% if c.tool == "admin_override" %}<p>{{ c.decision | capitalize }} by admin: “{{ c.reason }}”{% if c.refund_cents %} · {{ c.refund_cents | money }} refunded{% endif %}</p>
     {% else %}<p class="muted">{{ c.agent_inputs.values() | join(" ") }}{% if c.verdict == "deny" and c.rule_id %} → denied: {{ kebab(c.rule_id) }}{% endif %}</p>{% endif %}
     {% include "_admin_why.html" %}
-    {% if c.action_html is defined and c.action_html %}{{ c.action_html | safe }}{% endif %}
+    {% if c.tool == "return_order" and c.decision == "deny" and not c.override %}{% include "_admin_return_actions.html" %}{% endif %}
   </li>
 {% else %}<li class="muted">No calls in this session.</li>{% endfor %}
 </ol>
