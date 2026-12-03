@@ -28,6 +28,7 @@ def create_app(settings: Settings, deps) -> FastAPI:
     templates.env.filters["datetime"] = lambda ts: datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M")
     from pokemanager.web.routes_home import ago
     templates.env.filters["ago"] = ago
+    templates.env.globals["pending_count"] = lambda: routes_admin.pending_count(deps)
     app.state.templates = templates
     # Starlette's session cookie only carries the OIDC state/PKCE verifier during login.
     app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, session_cookie="pm_oidc",

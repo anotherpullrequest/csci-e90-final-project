@@ -106,12 +106,36 @@
     a { color:var(--accent); }
     nav a, .tile { color:var(--ink); }
     .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+    :root { --confirm:#b45309; --override:#7c3aed; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --confirm:#fbbf24; --override:#c4b5fd; } }
+    :root[data-theme="dark"] { --confirm:#fbbf24; --override:#c4b5fd; }
+    .pill, .risk { display:inline-block; padding:1px 10px; border-radius:999px; font-size:.8em; font-weight:700; border:1px solid currentColor; text-transform:capitalize; }
+    .pill.allow { color:var(--good); } .pill.deny { color:var(--bad); } .pill.confirm { color:var(--confirm); }
+    .pill.error { color:var(--muted); } .pill.override, .pill.approved, .pill.declined { color:var(--override); }
+    .risk.low { color:var(--muted); border-style:dashed; } .risk.medium { color:var(--confirm); } .risk.high { color:#fff; background:var(--bad); border-color:var(--bad); }
+    .call { border-left:4px solid var(--line); margin:8px 0; padding:8px 12px; }
+    .v-allow { border-left-color:var(--good); } .v-deny { border-left-color:var(--bad); } .v-confirm { border-left-color:var(--confirm); }
+    .v-approved, .v-declined { border-left-color:var(--override); }
+    .call.new { animation:pmflash 2s ease-out; }
+    @keyframes pmflash { from { background:color-mix(in srgb, var(--accent) 25%, transparent); } }
+    .why summary { cursor:pointer; color:var(--accent); font-size:.9em; }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin:10px 0; }
+    .tile { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; color:inherit; text-decoration:none; }
+    .tile b { font-size:1.6em; }
+    .timeline { list-style:none; padding-left:0; border-left:2px solid var(--line); margin-left:8px; }
+    .timeline .node { position:relative; margin:0 0 14px 16px; padding:8px 12px; border:1px solid var(--line); border-left-width:4px; border-radius:8px; }
+    .timeline .node::before { content:""; position:absolute; left:-25px; top:14px; width:12px; height:12px; border-radius:50%; background:var(--line); }
+    .timeline .node.v-allow::before { background:var(--good); } .timeline .node.v-deny::before { background:var(--bad); }
+    .timeline .node.v-confirm::before { background:var(--confirm); } .timeline .node.v-approved::before, .timeline .node.v-declined::before { background:var(--override); }
+    .count { background:var(--bad); color:#fff; border-radius:999px; padding:0 7px; font-size:.8em; }
   </style>
 </head>
 <body>
 <header><nav>
   <a class="brand" href="/">PokeManager</a>
-  {% if user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/orders">Orders</a><a href="/news">News</a>{% if user.role == "admin" %}<a href="/admin/activity">Agent activity</a>{% endif %}
+  {% if user and user.role == "admin" %}<a href="/admin">Activity</a><a href="/admin/approvals">Approvals{% set n = pending_count() %}{% if n %} <span class="count">{{ n }}</span>{% endif %}</a><a href="/admin/orders">Orders</a><a href="/admin/usage">Usage</a><a href="/architecture">Architecture</a><a href="/news">News</a>
+  <span class="who">{{ user.email }} · admin</span><a href="/logout">Sign out</a>
+  {% elif user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/orders">Orders</a><a href="/news">News</a><a href="/architecture">Architecture</a>
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
   {% else %}<details class="signin" id="signin">
     <summary class="btn">Sign in</summary>
@@ -151,6 +175,6 @@
 })();
 </script>
 <main>{% block content %}{% endblock %}</main>
-{% if user %}{% include "_chat.html" %}{% endif %}
+{% if user and user.role != "admin" %}{% include "_chat.html" %}{% endif %}
 </body>
 </html>

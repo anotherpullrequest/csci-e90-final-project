@@ -1,0 +1,2 @@
+<span class="pill {{ c.verdict }}">{{ {"confirm": "needs confirm", "approved": "approved by admin", "declined": "declined by admin"}.get(c.verdict, c.verdict) }}</span>{% if c.override %} <span class="pill override">overridden by admin</span>{% endif %}
+<span class="risk {{ c.risk }}">{{ c.risk }} risk</span>

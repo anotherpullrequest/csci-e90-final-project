@@ -113,3 +113,23 @@ def cedar_policies(gateway_arn: str) -> dict[str, str]:
     out["missing_facts"] = (f"forbid(principal, action in [{', '.join(action_name(t) for t in tools)}], {resource})\n"
                             f"when {{ {branches} }};")
     return out
+
+# One plain sentence per rule, for the admin console's "Why" panel.
+RULE_TEXT: dict[str, str] = {
+    "ownership": "The card isn't in this user's collection.",
+    "over_budget": "The price is more than the user's budget left this month.",
+    "over_market_price": "The price is more than 20% above market value.",
+    "unverified_seller": "The seller isn't verified.",
+    "confirm_large_purchase": "Purchases over $100 need the user's confirmation.",
+    "below_market_floor": "The asking price is more than 20% below market value.",
+    "confirm_graded_listing": "Listing a graded card for over $500 needs the user's confirmation.",
+    "no_grading_check": "The card hasn't had a grading check yet.",
+    "grading_not_worth_it": "The grading check says grading would lose money.",
+    "grading_monthly_cap": "The user has already submitted 5 cards for grading this month.",
+    "return_ownership": "The order belongs to someone else.",
+    "return_window": "The order is more than 30 days old.",
+    "opened_sealed": "Sealed product that has been opened can't be returned.",
+    "graded_final_sale": "Graded cards are final sale unless damaged or the wrong item.",
+    "refund_limit": "Refunds over $200 can't be made automatically.",
+    "missing_facts": "Facts the policy needs were missing, so the call failed closed.",
+}

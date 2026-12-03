@@ -33,21 +33,65 @@ def admin(app, client, deps):
 
 
 def test_admin_requires_admin(client):
-    assert client.get("/admin/activity").status_code == 403
-
-
-def test_users_totals(admin):
-    page = admin.get("/admin/activity").text
-    assert "frank@example.com" in page and 'href="/admin/activity/frank"' in page
-    assert 'data-allow="1"' in page and 'data-deny="1"' in page
-    assert "bob" in page  # no email known → sub shown
+    assert client.get("/admin").status_code == 403
+    assert client.get("/admin/activity/frank").status_code == 403
 
 
 def test_filters(admin):
-    page = admin.get("/admin/activity?decision=deny").text
-    assert "frank@example.com" in page and 'href="/admin/activity/bob"' not in page
-    assert 'href="/admin/activity/bob"' not in admin.get("/admin/activity?since=24h").text
-    assert 'href="/admin/activity/frank"' in admin.get("/admin/activity?rule=over_market_price").text
+    page = admin.get("/admin?decision=deny").text
+    assert "L-OVERPRICED" in page and "get_orders" not in page
+    assert "get_orders" not in admin.get("/admin?since=24h").text
+    assert "get_orders" in admin.get("/admin").text
+    assert "L-OVERPRICED" in admin.get("/admin?rule=over_market_price").text
+    assert "get_orders" not in admin.get("/admin?user=frank").text
+
+
+def test_admin_lands_on_console(admin):
+    r = admin.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin"
+
+
+def test_feed_shows_verdict_and_risk(admin):
+    page = admin.get("/admin").text
+    assert 'class="pill deny"' in page and 'class="risk high"' in page and "frank@example.com" in page
+    assert 'href="/admin/activity/frank/s1#call-' in page
+
+
+def test_feed_polls_every_3s(admin):
+    page = admin.get("/admin").text
+    assert 'hx-trigger="every 3s' in page and "Pause" in page
+
+
+def test_feed_filters_by_risk(admin):
+    page = admin.get("/admin?risk=low").text
+    assert "L-OVERPRICED" not in page and "get_orders" in page
+
+
+def test_feed_empty_state(app, client):
+    boss = User("adm", "admin@example.com", "admin")
+    app.dependency_overrides[current_user] = lambda: boss
+    app.dependency_overrides[routes_admin.user_emails] = lambda: {}
+    assert "No agent activity yet" in client.get("/admin").text
+
+
+def test_why_panel_shows_mismatch(admin, deps):
+    deps.repos.decisions.record({"user_sub": "frank", "session_id": "s2", "ts": int(time.time()), "call_id": "9",
+                                 "tool": "buy_listing", "decision": "allow", "rules_matched": [],
+                                 "raw_inputs": {"price_cents": 1}, "trusted_facts": {"price_cents": 15000},
+                                 "agent_inputs": {"listing_id": "L-9"}, "source": "agent"})
+    page = admin.get("/admin").text
+    assert 'class="diff"' in page and "agent price_cents differs from trusted" in page
+
+
+def test_admin_nav_has_no_collection_or_chat(admin):
+    page = admin.get("/admin").text
+    assert 'id="chat-panel"' not in page and 'href="/add"' not in page
+    assert 'href="/admin/approvals"' in page and 'href="/admin/usage"' in page and 'href="/architecture"' in page
+
+
+def test_old_activity_url_redirects(admin):
+    r = admin.get("/admin/activity?decision=deny", follow_redirects=False)
+    assert r.status_code in (302, 303, 307) and r.headers["location"] == "/admin?decision=deny"
 
 
 def test_sessions_page(admin):

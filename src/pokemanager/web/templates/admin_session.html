@@ -2,27 +2,21 @@
 {% block title %}Session · Agent activity{% endblock %}
 {% block content %}
 <div id="activity" hx-get="{{ refresh_url }}" hx-trigger="every 5s" hx-select="#activity" hx-swap="outerHTML">
-<p><a href="/admin/activity/{{ sub }}">← {{ email }}</a></p>
+<p><a href="/admin/activity/{{ sub }}">← {{ email }}</a> · <a href="/admin">All activity</a></p>
 <h1>Session <span class="muted" style="font-size:.6em">{{ session_id }}</span></h1>
+<ol class="timeline">
 {% for c in calls %}
-<div class="panel call">
-  <div class="row" style="justify-content:space-between">
-    <strong>{{ c.time }} · {{ c.tool }}</strong>
-    <span class="badge {{ c.decision }}">{{ c.decision }}{% if c.rule_id %} · {{ kebab(c.rule_id) }}{% endif %}</span>
-  </div>
-  <p class="muted">source: {{ c.source }}{% if c.source == "button" %} (reported by the web app){% endif %}
-    · {{ c.latency_ms if c.latency_ms is not none else "?" }} ms
-    {% if c.also %} · also matched: {{ c.also | map("replace", "_", "-") | join(", ") }}{% endif %}
-    {% if c.trace_url %} · <a href="{{ c.trace_url }}" target="_blank" rel="noopener">Open trace</a> <span class="muted">{{ c.trace_id }}</span>{% endif %}</p>
-  {% if c["keys"] %}
-  <table>
-    <tr><th>Field</th><th>Agent sent</th><th>Trusted value</th></tr>
-    {% for k, sent, trusted, differs in c["keys"] %}
-    <tr {% if differs %}class="diff"{% endif %}><td>{{ k }}</td><td>{{ sent }}</td><td>{{ trusted }}</td></tr>
-    {% endfor %}
-  </table>
-  {% endif %}
-</div>
-{% else %}<p class="muted">No calls in this session.</p>{% endfor %}
+  <li class="node v-{{ c.verdict }}" id="call-{{ c.sk }}">
+    <div class="row" style="justify-content:space-between">
+      <strong>{{ c.time }} · {{ c.tool }}</strong>
+      <span>{% include "_admin_pills.html" %}{% if c.rule_id %} · {{ kebab(c.rule_id) }}{% endif %}</span>
+    </div>
+    {% if c.tool == "admin_override" %}<p>{{ c.decision | capitalize }} by admin: “{{ c.reason }}”{% if c.refund_cents %} · {{ c.refund_cents | money }} refunded{% endif %}</p>
+    {% else %}<p class="muted">{{ c.agent_inputs.values() | join(" ") }}{% if c.verdict == "deny" and c.rule_id %} → denied: {{ kebab(c.rule_id) }}{% endif %}</p>{% endif %}
+    {% include "_admin_why.html" %}
+    {% if c.action_html is defined and c.action_html %}{{ c.action_html | safe }}{% endif %}
+  </li>
+{% else %}<li class="muted">No calls in this session.</li>{% endfor %}
+</ol>
 </div>
 {% endblock %}

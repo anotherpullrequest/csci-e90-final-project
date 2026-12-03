@@ -1,5 +1,6 @@
 """Collection page and (Task 13) the card / grade page."""
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 
 from pokemanager.models import User
 from pokemanager.web.collection_view import collection_view, filter_options
@@ -32,6 +33,8 @@ def collection(request: Request, user: User | None = Depends(optional_user),
     if user is None:
         from pokemanager.web.routes_home import render_home
         return render_home(request, None)
+    if user.role == "admin":
+        return RedirectResponse("/admin", status_code=303)
     kind, _, value = filter_.partition(":")
     set_id = value if kind == "set" else set_
     series_id = value if kind == "series" else series

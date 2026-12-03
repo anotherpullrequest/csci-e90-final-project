@@ -1,16 +1,19 @@
-"""Admin → Agent Activity: users → sessions → session detail, read from the decisions table."""
+"""Admin console: live decision feed, sessions and session timeline, read from the decisions table."""
 import time
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 
-from pokemanager.gateway.rules import RULE_NAMES, kebab
+from pokemanager.gateway.risk import mismatches, risk, verdict
+from pokemanager.gateway.rules import RULE_NAMES, RULE_TEXT, kebab
 from pokemanager.models import User
 from pokemanager.web.auth import require_admin
 
-router = APIRouter(prefix="/admin/activity")
+router = APIRouter(prefix="/admin")
 SINCE = {"1h": 3600, "24h": 86400, "all": None}
+FEED_SIZE = 50
+VERDICTS = ("allow", "deny", "confirm", "error", "approved", "declined")
 TRACE_URL = ("https://console.aws.amazon.com/cloudwatch/home?region={region}"
              "#gen-ai-observability/agent-core?traceId={trace}")
 _EMAILS: dict = {"at": 0, "map": {}}
@@ -38,47 +41,92 @@ def _render(request: Request, name: str, ctx: dict) -> HTMLResponse:
     return request.app.state.templates.TemplateResponse(request, name, ctx)
 
 
+def overrides_by_target(rows: list[dict]) -> dict[str, dict]:
+    """Deny row sk -> the admin_override row that answered it."""
+    return {r["overrides"]: r for r in rows if r.get("tool") == "admin_override" and r.get("overrides")}
+
+
+def pending_count(deps) -> int:
+    try:
+        from pokemanager.web.routes_admin_actions import pending_returns
+    except ImportError:
+        return 0
+    return len(pending_returns(deps.repos, deps.repos.decisions.all_rows()))
+
+
+def decorate(r: dict, overrides: dict, region: str) -> dict:
+    """A decision row plus what the console shows: verdict, risk, the sent/trusted table and the rule text."""
+    facts, raw, inputs = r.get("trusted_facts") or {}, r.get("raw_inputs") or {}, r.get("agent_inputs") or {}
+    sent = {**inputs, **raw}
+    keys = sorted(set(facts) | set(sent))
+    level, reasons = risk(r)
+    bad = set(mismatches(r)) | {k for k in inputs if k in facts and inputs[k] != facts[k]}
+    return {**r, "verdict": verdict(r), "risk": level, "reasons": reasons,
+            "keys": [(k, sent.get(k, ""), facts.get(k, ""), k in bad) for k in keys],
+            "rule_text": RULE_TEXT.get(r.get("rule_id") or "", ""),
+            "also": [m for m in (r.get("rules_matched") or []) if m != r.get("rule_id")],
+            "override": overrides.get(r.get("sk", "")),
+            "trace_url": TRACE_URL.format(region=region, trace=r["trace_id"]) if r.get("trace_id") else None,
+            "time": time.strftime("%H:%M:%S", time.gmtime(int(r["ts"])))}
+
+
 @router.get("", response_class=HTMLResponse)
-def users(request: Request, decision: str = "", rule: str = "", since: str = "all",
-          user: User = Depends(require_admin), emails: dict = Depends(user_emails)):
-    repo = request.app.state.deps.repos.decisions
-    rows = repo.all_rows()
+def feed(request: Request, decision: str = "", rule: str = "", risk_: str = Query("", alias="risk"),
+         since: str = "all", user_: str = Query("", alias="user"), seen: int = 0,
+         user: User = Depends(require_admin), emails: dict = Depends(user_emails)):
+    deps = request.app.state.deps
+    all_rows = deps.repos.decisions.all_rows()
+    overrides = overrides_by_target(all_rows)
+    now = time.time()
+    rows = all_rows
     cutoff = SINCE.get(since)
     if cutoff:
-        rows = [r for r in rows if int(r["ts"]) >= time.time() - cutoff]
-    if decision in ("allow", "deny", "error"):
-        rows = [r for r in rows if r.get("decision") == decision]
+        rows = [r for r in rows if int(r["ts"]) >= now - cutoff]
+    if user_:
+        rows = [r for r in rows if r["user_sub"] == user_]
     if rule in RULE_NAMES:
         rows = [r for r in rows if r.get("rule_id") == rule or rule in (r.get("rules_matched") or [])]
-    return _render(request, "admin_users.html", {
-        "user": user, "users": repo.users(rows), "emails": emails, "rules": RULE_NAMES,
-        "f": {"decision": decision, "rule": rule, "since": since if since in SINCE else "all"}})
+    region = request.app.state.settings.region
+    calls = [decorate(r, overrides, region) for r in sorted(rows, key=lambda r: (r["ts"], r["sk"]), reverse=True)]
+    if decision in VERDICTS:
+        calls = [c for c in calls if c["verdict"] == decision]
+    if risk_ in ("low", "medium", "high"):
+        calls = [c for c in calls if c["risk"] == risk_]
+    day = [r for r in all_rows if int(r["ts"]) >= now - 86400]
+    denies = sum(1 for r in day if r.get("decision") == "deny")
+    tiles = {"calls_24h": len(day), "deny_rate": round(100 * denies / len(day)) if day else 0,
+             "high": sum(1 for c in calls if c["risk"] == "high"), "pending": pending_count(deps)}
+    newest = max((int(c["ts"]) for c in calls), default=seen)
+    query = {k: v for k, v in {"decision": decision, "rule": rule, "risk": risk_, "since": since,
+                               "user": user_}.items() if v and not (k == "since" and v == "all")}
+    return _render(request, "admin_feed.html", {
+        "user": user, "calls": calls[:FEED_SIZE], "emails": emails, "rules": RULE_NAMES, "tiles": tiles,
+        "seen": seen, "poll_url": "/admin?" + urlencode({**query, "seen": newest}),
+        "users": sorted({r["user_sub"] for r in all_rows}),
+        "f": {"decision": decision, "rule": rule, "risk": risk_, "since": since if since in SINCE else "all",
+              "user": user_}})
 
 
-@router.get("/{sub}", response_class=HTMLResponse)
+@router.get("/activity")
+def old_activity(request: Request, user: User = Depends(require_admin)):
+    q = request.url.query
+    return RedirectResponse("/admin" + (f"?{q}" if q else ""), status_code=303)
+
+
+@router.get("/activity/{sub}", response_class=HTMLResponse)
 def sessions(sub: str, request: Request, user: User = Depends(require_admin), emails: dict = Depends(user_emails)):
     return _render(request, "admin_sessions.html", {
         "user": user, "sub": sub, "email": emails.get(sub, sub),
         "sessions": request.app.state.deps.repos.decisions.sessions(sub)})
 
 
-@router.get("/{sub}/{session_id}", response_class=HTMLResponse)
+@router.get("/activity/{sub}/{session_id}", response_class=HTMLResponse)
 def session(sub: str, session_id: str, request: Request, user: User = Depends(require_admin),
             emails: dict = Depends(user_emails)):
-    rows = request.app.state.deps.repos.decisions.session(sub, session_id)
+    repo = request.app.state.deps.repos.decisions
+    rows = repo.session(sub, session_id)
+    overrides = overrides_by_target(rows)
     region = request.app.state.settings.region
-    calls = []
-    for r in rows:
-        facts, inputs = r.get("trusted_facts") or {}, r.get("agent_inputs") or {}
-        keys = sorted(set(facts) | set(inputs))
-        calls.append({**r, "keys": [(k, inputs.get(k, ""), facts.get(k, ""),
-                                     k in inputs and k in facts and inputs[k] != facts[k]) for k in keys],
-                      "also": [m for m in (r.get("rules_matched") or []) if m != r.get("rule_id")],
-                      "trace_url": TRACE_URL.format(region=region, trace=r["trace_id"]) if r.get("trace_id") else None,
-                      "time": time.strftime("%H:%M:%S", time.gmtime(int(r["ts"])))})
+    calls = [decorate(r, overrides, region) for r in rows]
     return _render(request, "admin_session.html", {"user": user, "sub": sub, "email": emails.get(sub, sub),
                                                    "session_id": session_id, "calls": calls})
-
-
-def filter_url(f: dict, **change) -> str:
-    return "?" + urlencode({k: v for k, v in {**f, **change}.items() if v})
