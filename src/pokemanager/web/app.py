@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -20,7 +19,18 @@ def money(cents: int | None) -> str:
 
 
 def create_app(settings: Settings, deps) -> FastAPI:
-    from pokemanager.web import auth, routes_actions, routes_admin, routes_admin_actions, routes_architecture, routes_charts, routes_chat, routes_collection, routes_home, routes_upload
+    from pokemanager.web import (
+        auth,
+        routes_actions,
+        routes_admin,
+        routes_admin_actions,
+        routes_architecture,
+        routes_charts,
+        routes_chat,
+        routes_collection,
+        routes_home,
+        routes_upload,
+    )
 
     app = FastAPI(title="PokeManager", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.deps = settings, deps
@@ -45,7 +55,6 @@ def create_app(settings: Settings, deps) -> FastAPI:
     app.include_router(routes_admin_actions.router)
     app.include_router(routes_home.router)
     app.include_router(routes_architecture.router)
-    app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():
