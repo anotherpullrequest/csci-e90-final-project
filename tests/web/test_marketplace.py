@@ -77,3 +77,39 @@ def test_marketplace_nav_for_collector_not_admin(app, market):
     app.dependency_overrides[current_user] = lambda: boss
     app.dependency_overrides[optional_user] = lambda: boss
     assert market.get("/marketplace").status_code == 403
+
+
+def buy(market, lid="L-1", origin=BASE):
+    return market.post(f"/listings/{lid}/buy", headers={"Origin": origin})
+
+
+def test_buy_allow(market):
+    market.gw.outcome = ToolOutcome("allow", None, {"ok": True, "price_cents": 5000}, "")
+    r = buy(market)
+    assert "Bought L-1 for $50.00" in r.text
+    assert market.gw.calls[-1][2:] == ("buy_listing", {"listing_id": "L-1"}, "button")
+
+
+def test_buy_deny_shows_rule(market):
+    market.gw.outcome = ToolOutcome("deny", "over_market_price", None, "denied")
+    assert "Not allowed: over-market-price" in buy(market).text
+
+
+def test_buy_confirm_shows_form(market):
+    market.gw.outcome = ToolOutcome("deny", "confirm_large_purchase", None, "x", ("cid-1", 15000))
+    r = buy(market).text
+    assert 'hx-post="/confirmations/cid-1"' in r and "$150.00" in r
+
+
+def test_buy_sold_out_error(market):
+    market.gw.outcome = ToolOutcome("error", None, {"ok": False, "error": "listing is no longer available"}, "")
+    assert "That didn't work" in buy(market).text
+
+
+def test_buy_cross_origin_403(market):
+    assert buy(market, origin="https://evil.example").status_code == 403 and market.gw.calls == []
+
+
+def test_buy_sets_chat_note(market):
+    buy(market)
+    assert "buy_listing L-1" in market.store["chat_note"]

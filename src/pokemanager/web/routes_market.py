@@ -8,7 +8,12 @@ from fastapi.responses import HTMLResponse
 from pokemanager.models import User
 from pokemanager.repos.market import month_of
 from pokemanager.web.auth import current_user
+from pokemanager.web.gateway_client import GatewayClient, get_gateway
+from pokemanager.web.routes_actions import outcome_html
+from pokemanager.web.routes_chat import DictStore, chat_session_id, chat_store, tool_html
 from pokemanager.web.routes_collection import tile_image
+from pokemanager.web.security import same_origin
+from pokemanager.web.tokens import access_token
 
 router = APIRouter()
 
@@ -61,3 +66,15 @@ def marketplace(request: Request, q: str = "", set_: str = Query("", alias="set"
     return request.app.state.templates.TemplateResponse(request, "marketplace.html", {
         "user": user, "rows": market_rows(repos, user.sub, q, set_), "q": q, "set_id": set_, "sets": sets,
         "budget_left": repos.wallets.budget_left(user.sub, month_of(int(time.time())))})
+
+
+@router.post("/listings/{listing_id}/buy", response_class=HTMLResponse, dependencies=[Depends(same_origin)])
+async def buy(listing_id: str, user: User = Depends(collector), token: str = Depends(access_token),
+              store: DictStore = Depends(chat_store), gateway: GatewayClient = Depends(get_gateway)):
+    args = {"listing_id": listing_id}
+    out = await gateway.call_tool(token, chat_session_id(store), "buy_listing", args, "button")
+    store.set("chat_note", f"Clicked Buy on the Marketplace: buy_listing {listing_id} → {out.decision}")
+    if out.decision == "deny" and out.confirmation:
+        return HTMLResponse(tool_html({"tool": "buy_listing", "status": "deny", "rule": out.rule,
+                                       "confirm": out.confirmation}))
+    return HTMLResponse(outcome_html("buy_listing", args, out))
