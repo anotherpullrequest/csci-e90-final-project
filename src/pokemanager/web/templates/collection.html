@@ -60,7 +60,8 @@
         {% if t.image %}<img src="{{ t.image }}" alt="{{ name }} (missing)" loading="lazy">{% endif %}
         <div class="name">{{ name }}</div>
         <div class="muted">#{{ t.card.local_id }}</div>
-        <div class="muted">Missing</div>
+        {% if t.for_sale_cents %}<a class="small" href="/marketplace?q={{ name | urlencode }}">For sale from {{ t.for_sale_cents | money }}</a>
+        {% else %}<div class="muted">Missing</div>{% endif %}
       </div>
       {% else %}
       <a class="tile" href="/cards/{{ t.item.item_id }}">

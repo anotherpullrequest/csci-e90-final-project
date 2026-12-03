@@ -48,6 +48,14 @@ def collection(request: Request, user: User | None = Depends(optional_user),
             for t in s["tiles"]:
                 fallback = tile_image(t["card"].image_url) if t["card"] else None
                 t["image"] = photo_url(deps, t["item"].front_key, fallback) if t["item"] else fallback
+    if view["show_missing"]:
+        from pokemanager.web.routes_market import cheapest_by_card
+        for_sale = cheapest_by_card(deps.repos)
+        for group in view["groups"]:
+            for s in group["sets"]:
+                for t in s["tiles"]:
+                    if t["missing"] and t["card"]:
+                        t["for_sale_cents"] = for_sale.get(t["card"].card_id)
     total = sum(p.raw_cents for i in items if (p := prices.get(i.card_id)))
     selected = (f"set:{view['selected_set']}" if view["selected_set"]
                 else f"series:{view['selected_series']}" if view["selected_series"] else "")
