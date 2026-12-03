@@ -95,6 +95,9 @@ class _UserRows(_Repo):
         rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
         return [from_ddb(r) for r in rows]
 
+    def all(self) -> "list[dict]":  # quoted: `list` is a method name in this class
+        return [from_ddb(r) for r in _scan_all(self.table)]
+
     def clear(self, user_sub: str) -> None:
         for r in self.list(user_sub):
             self.table.delete_item(Key={"user_sub": user_sub, self.sk: r[self.sk]})

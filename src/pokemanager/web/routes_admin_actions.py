@@ -5,8 +5,10 @@ returned). The original deny row is never changed; each decision is a new admin_
 """
 import html
 import time
+from collections import Counter
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from pokemanager.gateway.rules import kebab
@@ -105,3 +107,61 @@ def approvals(request: Request, user: User = Depends(require_admin), emails: dic
     items = pending_returns(repos, repos.decisions.all_rows())
     return _render(request, "admin_approvals.html", {"user": user, "items": items, "emails": emails,
                                                      "kebab": kebab})
+
+
+def usage_stats(rows: list[dict], orders: list, returns: list, now: int) -> dict:
+    calls = [r for r in rows if r.get("tool") != "admin_override"]
+
+    def sessions(window):
+        return len({(r["user_sub"], r.get("session_id")) for r in calls if window is None or int(r["ts"]) >= now - window})
+    today = datetime.fromtimestamp(now, timezone.utc).date()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
+    daily = {d: {"day": d, "allow": 0, "deny": 0} for d in days}
+    for r in calls:
+        d = datetime.fromtimestamp(int(r["ts"]), timezone.utc).date().isoformat()
+        if d in daily and r.get("decision") in ("allow", "deny"):
+            daily[d][r["decision"]] += 1
+    denies = sum(1 for r in calls if r.get("decision") == "deny")
+    rules = Counter(m for r in calls if r.get("decision") == "deny" for m in (r.get("rules_matched") or []))
+    return {"active_users": len({r["user_sub"] for r in calls}), "sessions_24h": sessions(86400),
+            "sessions_7d": sessions(7 * 86400), "sessions_all": sessions(None), "daily": list(daily.values()),
+            "deny_rate": round(100 * denies / len(calls)) if calls else 0, "top_rules": rules.most_common(5),
+            "per_tool": dict(sorted(Counter(r.get("tool") for r in calls).items())),
+            "orders_count": len(orders), "returns_count": len(returns),
+            "refunds_cents": sum(int(r.get("refund_cents") or 0) for r in returns)}
+
+
+@router.get("/orders", response_class=HTMLResponse)
+def orders(request: Request, user_: str = Query("", alias="user"), user: User = Depends(require_admin),
+           emails: dict = Depends(user_emails)):
+    repos = request.app.state.deps.repos
+    returned = {(r["user_sub"], r.get("order_id"), r.get("item_id")) for r in repos.returns.all()}
+    out = []
+    for o in repos.shop_orders.all():
+        items = o.get("items") or []
+        out.append({"user_sub": o["user_sub"], "type": "Shop", "order_id": o["order_id"],
+                    "what": ", ".join(i.get("name") or i.get("card_id") or i["item_id"] for i in items),
+                    "cents": sum(int(i.get("price_cents") or 0) for i in items), "date": o.get("ordered_at", ""),
+                    "returns": sum(1 for i in items if i.get("returned")
+                                   or (o["user_sub"], o["order_id"], i["item_id"]) in returned)})
+    for o in repos.market_orders.all():
+        out.append({"user_sub": o["user_sub"], "type": "Marketplace", "order_id": o["order_id"],
+                    "what": o.get("card_id", ""), "cents": int(o.get("price_cents") or 0),
+                    "date": datetime.fromtimestamp(int(o.get("created_at") or 0), timezone.utc).date().isoformat(),
+                    "returns": 0})
+    if user_:
+        out = [o for o in out if o["user_sub"] == user_]
+    out.sort(key=lambda o: o["date"], reverse=True)
+    return _render(request, "admin_orders.html", {"user": user, "orders": out, "emails": emails, "f_user": user_,
+                                                  "users": sorted({o["user_sub"] for o in out} | ({user_} - {""}))})
+
+
+@router.get("/usage", response_class=HTMLResponse)
+def usage(request: Request, user: User = Depends(require_admin), emails: dict = Depends(user_emails)):
+    repos = request.app.state.deps.repos
+    rows = repos.decisions.all_rows()
+    stats = usage_stats(rows, repos.shop_orders.all() + repos.market_orders.all(), repos.returns.all(),
+                        int(time.time()))
+    return _render(request, "admin_usage.html", {"user": user, "s": stats, "emails": emails,
+                                                 "users": repos.decisions.users(
+                                                     [r for r in rows if r.get("tool") != "admin_override"])})

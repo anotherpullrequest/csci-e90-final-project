@@ -116,3 +116,39 @@ def test_approvals_page_lists_pending(boss, deps):
 
 def test_approvals_empty_state(boss):
     assert "Nothing waiting for review" in boss.get("/admin/approvals").text
+
+
+def test_orders_lists_all_users(boss, deps):
+    deps.repos.shop_orders.put({"user_sub": "bob", "order_id": "SO-B", "ordered_at": "2026-11-30", "items": [
+        {"item_id": "i1", "name": "Eevee", "price_cents": 900, "returned": False}]})
+    deps.repos.market_orders.add("bob", {"listing_id": "L1", "card_id": "c1", "price_cents": 1500, "created_at": 1})
+    page = boss.get("/admin/orders").text
+    assert "SO-1" in page and "SO-B" in page and "Marketplace" in page and "$15.00" in page
+    page = boss.get("/admin/orders?user=frank").text
+    assert "SO-1" in page and "SO-B" not in page
+
+
+def test_usage_stats_counts():
+    from pokemanager.web.routes_admin_actions import usage_stats
+    now = 1_800_000_000
+    rows = [{"user_sub": "a", "session_id": "s1", "ts": now - 100, "decision": "allow", "tool": "get_orders"},
+            {"user_sub": "a", "session_id": "s1", "ts": now - 90, "decision": "deny", "tool": "buy_listing",
+             "rule_id": "over_budget", "rules_matched": ["over_budget"]},
+            {"user_sub": "b", "session_id": "s2", "ts": now - 8 * 86400, "decision": "deny", "tool": "buy_listing",
+             "rule_id": "over_budget", "rules_matched": ["over_budget"]}]
+    s = usage_stats(rows, orders=[{"x": 1}, {"x": 2}], returns=[{"refund_cents": 500}], now=now)
+    assert s["active_users"] == 2 and s["sessions_24h"] == 1 and s["sessions_7d"] == 1 and s["sessions_all"] == 2
+    assert len(s["daily"]) == 14 and s["daily"][-1] == {"day": "2027-01-15", "allow": 1, "deny": 1}
+    assert s["deny_rate"] == 67 and s["top_rules"] == [("over_budget", 2)]
+    assert s["per_tool"] == {"buy_listing": 2, "get_orders": 1}
+    assert s["orders_count"] == 2 and s["returns_count"] == 1 and s["refunds_cents"] == 500
+
+
+def test_usage_page_has_chart_and_user_table(boss, deps):
+    deny_row(deps)
+    page = boss.get("/admin/usage").text
+    assert "<canvas" in page and 'href="/admin/activity/frank"' in page and 'data-deny="1"' in page
+
+
+def test_usage_empty_state(boss):
+    assert "No agent activity yet" in boss.get("/admin/usage").text
