@@ -1,5 +1,6 @@
 """Collection page and (Task 13) the card / grade page."""
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 
 from pokemanager.models import User
 from pokemanager.web.collection_view import collection_view, filter_options
@@ -30,7 +31,10 @@ def collection(request: Request, user: User | None = Depends(optional_user),
 
     Filters: `filter=set:<id>|series:<id>` (from the select) or plain `set=` / `series=`; `missing=1`."""
     if user is None:
-        return request.app.state.templates.TemplateResponse(request, "landing.html", {"user": None})
+        from pokemanager.web.routes_home import render_home
+        return render_home(request, None)
+    if user.role == "admin":
+        return RedirectResponse("/admin", status_code=303)
     kind, _, value = filter_.partition(":")
     set_id = value if kind == "set" else set_
     series_id = value if kind == "series" else series
@@ -44,6 +48,14 @@ def collection(request: Request, user: User | None = Depends(optional_user),
             for t in s["tiles"]:
                 fallback = tile_image(t["card"].image_url) if t["card"] else None
                 t["image"] = photo_url(deps, t["item"].front_key, fallback) if t["item"] else fallback
+    if view["show_missing"]:
+        from pokemanager.web.routes_market import cheapest_by_card
+        for_sale = cheapest_by_card(deps.repos)
+        for group in view["groups"]:
+            for s in group["sets"]:
+                for t in s["tiles"]:
+                    if t["missing"] and t["card"]:
+                        t["for_sale_cents"] = for_sale.get(t["card"].card_id)
     total = sum(p.raw_cents for i in items if (p := prices.get(i.card_id)))
     selected = (f"set:{view['selected_set']}" if view["selected_set"]
                 else f"series:{view['selected_series']}" if view["selected_series"] else "")

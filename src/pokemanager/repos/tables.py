@@ -28,6 +28,7 @@ TABLE_SPECS: dict[str, tuple[str, str | None, dict[str, str], str | None]] = {
     "returns": ("user_sub", "return_id", {}, None),
     "pending_confirmations": ("confirmation_id", None, {"by_user": "user_sub"}, "expires_at"),
     "decisions": ("pk", "sk", {"by_session": "session_id", "by_user": "user_sub"}, "expires_at"),
+    "frontpage": ("kind", None, {}, None),
 }
 
 
@@ -166,6 +167,17 @@ def _history(item: dict) -> CardHistory:
     d = from_ddb(item)
     return CardHistory(d["card_id"], {k: int(v) for k, v in d.get("points", {}).items()}, d.get("sample_until"),
                        d.get("variant"))
+
+
+class FrontPageRepo(_Repo):
+    """Daily front-page content: one row per kind (news, drops, shops#boston) with its items and fetch time."""
+
+    def get(self, kind: str) -> dict | None:
+        item = self.table.get_item(Key={"kind": kind}).get("Item")
+        return from_ddb(item) if item else None
+
+    def put(self, kind: str, items: list[dict], fetched_at: int) -> None:
+        self.table.put_item(Item=to_ddb({"kind": kind, "items": items, "fetched_at": fetched_at}))
 
 
 class PriceHistoryRepo(_Repo):
@@ -338,5 +350,6 @@ def build_repos(dynamodb_resource, names: dict[str, str]) -> SimpleNamespace:
                "listings": market.ListingsRepo, "wallets": market.WalletsRepo,
                "market_orders": market.MarketOrdersRepo, "grading_orders": market.GradingOrdersRepo,
                "shop_orders": market.ShopOrdersRepo, "returns": market.ReturnsRepo,
-               "pending_confirmations": market.ConfirmationsRepo, "decisions": market.DecisionsRepo}
+               "pending_confirmations": market.ConfirmationsRepo, "decisions": market.DecisionsRepo,
+               "frontpage": FrontPageRepo}
     return SimpleNamespace(**{k: cls(names[k], dynamodb_resource) for k, cls in classes.items() if k in names})

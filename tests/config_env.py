@@ -17,6 +17,7 @@ REQUIRED_ENV = {
     "TABLE_RETURNS": "returns",
     "TABLE_PENDING_CONFIRMATIONS": "pending_confirmations",
     "TABLE_DECISIONS": "decisions",
+    "TABLE_FRONTPAGE": "frontpage",
     "COGNITO_DOMAIN": "pokemanager-123.auth.us-east-1.amazoncognito.com",
     "COGNITO_CLIENT_ID": "client",
     "COGNITO_USER_POOL_ID": "us-east-1_abc",

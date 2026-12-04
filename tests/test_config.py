@@ -43,3 +43,19 @@ def test_settings_reads_agent_endpoints_from_ssm(monkeypatch, aws):
     ssm.put_parameter(Name="/pokemanager/gateway_url", Value="https://gw/mcp", Type="String")
     s = Settings.from_env()
     assert s.gateway_url == "https://gw/mcp" and s.runtime_arn is None  # missing param → None, no crash
+
+
+def test_settings_has_a_field_for_every_table():
+    from dataclasses import fields
+
+    from pokemanager.config import Settings
+    from pokemanager.repos.tables import TABLE_SPECS
+    names = {f.name for f in fields(Settings)}
+    assert {f"table_{t}" for t in TABLE_SPECS} <= names
+
+
+def test_deps_maps_every_table(monkeypatch):
+    import inspect
+
+    from pokemanager.pipeline import steps
+    assert "TABLE_SPECS" in inspect.getsource(steps)

@@ -15,7 +15,7 @@ from strands.models import BedrockModel
 from strands.tools.mcp import MCPClient
 
 from pokemanager.agent.events import ui_events
-from pokemanager.agent.prompt import system_prompt
+from pokemanager.agent.prompt import display_name, system_prompt
 
 app = BedrockAgentCoreApp()
 HISTORY: dict[str, list] = {}
@@ -38,6 +38,11 @@ def _username(auth: str) -> str:
         return "the signed-in user"
 
 
+def _name(payload: dict) -> str | None:
+    """The display name the web server sent; re-cleaned here. Conversation only, never used for access."""
+    return display_name(str(payload.get("user_name") or "")) or None
+
+
 @app.entrypoint
 async def invoke(payload, context):
     headers = getattr(context, "request_headers", None) or {}
@@ -52,7 +57,7 @@ async def invoke(payload, context):
     names: dict = {}
     with mcp:
         agent = Agent(model=BedrockModel(model_id=os.environ["BEDROCK_MODEL_ID"]),
-                      tools=mcp.list_tools_sync(), system_prompt=system_prompt(_username(auth)),
+                      tools=mcp.list_tools_sync(), system_prompt=system_prompt(_username(auth), name=_name(payload)),
                       messages=HISTORY.get(session_id, []), callback_handler=None)
         async for event in agent.stream_async(str(payload.get("prompt", ""))[:4000]):
             for ui in ui_events(event, names):

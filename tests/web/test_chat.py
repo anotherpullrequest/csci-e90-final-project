@@ -8,8 +8,9 @@ class FakeRuntime:
     def __init__(self, events=None, fail=False):
         self.events, self.fail, self.calls = events or [], fail, []
 
-    async def stream(self, token, session_id, message):
+    async def stream(self, token, session_id, message, name=None):
         self.calls.append((token, session_id, message))
+        self.name = name
         if self.fail:
             raise RuntimeError("down")
         for e in self.events:
@@ -106,3 +107,36 @@ def test_chat_requires_login(client_no_auth):
 
 def test_panel_on_signed_in_pages(chat, seeded):
     assert 'id="chat-panel"' in chat.get("/").text
+
+
+def test_stream_sends_display_name(chat):
+    rt = chat.use(FakeRuntime([{"type": "done"}]))
+    _, turn = start(chat)
+    chat.get(f"/chat/stream/{turn}")
+    assert rt.name == "Ash"
+
+
+def test_runtime_client_puts_name_in_payload():
+    import asyncio
+    import json
+
+    import httpx
+
+    from pokemanager.web.runtime_client import RuntimeClient
+    seen = {}
+
+    def handler(req):
+        seen.update(json.loads(req.content))
+        return httpx.Response(200, text='data: {"type": "done"}\n')
+
+    async def run():
+        rc = RuntimeClient("us-east-1", "arn:x", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+        return [e async for e in rc.stream("t", "s", "hi", name="Ash")]
+    asyncio.run(run())
+    assert seen["user_name"] == "Ash"
+
+
+def test_panel_has_close_button(chat, seeded):
+    html = chat.get("/").text
+    assert 'id="chat-close"' in html and 'aria-label="Close assistant"' in html
+    assert "has-chat" in html

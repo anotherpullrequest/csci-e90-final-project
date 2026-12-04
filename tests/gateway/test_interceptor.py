@@ -170,3 +170,11 @@ def test_confirmation_args_are_normalized(env, make_token):
     import re
     cid = re.search(r"\[confirm:([0-9a-f-]+):", out["mcp"]["transformedGatewayResponse"]["body"]["error"]["message"]).group(1)
     assert env.pending_confirmations.get(cid)["args"] == {"item_id": "slab", "ask_cents": 60000}
+
+
+def test_decision_row_records_raw_inputs_and_overlapping_trusted(env, make_token):
+    run_call(env, make_token, deny_body("over_market_price"), args={"listing_id": "L1", "price_cents": 1})
+    [row] = env.decisions.session("frank", "sess-1")
+    assert row["raw_inputs"]["price_cents"] == 1
+    assert row["trusted_facts"]["price_cents"] == 15000
+    assert row["raw_inputs"]["listing_id"] == "L1"

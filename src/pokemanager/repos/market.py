@@ -95,6 +95,9 @@ class _UserRows(_Repo):
         rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
         return [from_ddb(r) for r in rows]
 
+    def all(self) -> "list[dict]":  # quoted: `list` is a method name in this class
+        return [from_ddb(r) for r in _scan_all(self.table)]
+
     def clear(self, user_sub: str) -> None:
         for r in self.list(user_sub):
             self.table.delete_item(Key={"user_sub": user_sub, self.sk: r[self.sk]})
@@ -218,6 +221,10 @@ class DecisionsRepo(_Repo):
         if not item.get("session_id"):
             item["session_id"] = "none"
         self.table.put_item(Item=to_ddb(item))
+
+    def get(self, user_sub: str, sk: str) -> dict | None:
+        item = self.table.get_item(Key={"pk": f"user#{user_sub}", "sk": sk}).get("Item")
+        return from_ddb(item) if item else None
 
     def _user_rows(self, user_sub: str) -> list[dict]:
         rows = _query_all(self.table, KeyConditionExpression=Key("pk").eq(f"user#{user_sub}"))

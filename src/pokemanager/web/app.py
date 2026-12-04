@@ -19,13 +19,28 @@ def money(cents: int | None) -> str:
 
 
 def create_app(settings: Settings, deps) -> FastAPI:
-    from pokemanager.web import auth, routes_actions, routes_admin, routes_charts, routes_chat, routes_collection, routes_upload
+    from pokemanager.web import (
+        auth,
+        routes_actions,
+        routes_admin,
+        routes_admin_actions,
+        routes_architecture,
+        routes_charts,
+        routes_chat,
+        routes_collection,
+        routes_home,
+        routes_market,
+        routes_upload,
+    )
 
     app = FastAPI(title="PokeManager", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.deps = settings, deps
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["money"] = money
     templates.env.filters["datetime"] = lambda ts: datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M")
+    from pokemanager.web.routes_home import ago
+    templates.env.filters["ago"] = ago
+    templates.env.globals["pending_count"] = lambda: routes_admin.pending_count(deps)
     app.state.templates = templates
     # Starlette's session cookie only carries the OIDC state/PKCE verifier during login.
     app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, session_cookie="pm_oidc",
@@ -38,6 +53,10 @@ def create_app(settings: Settings, deps) -> FastAPI:
     app.include_router(routes_chat.router)
     app.include_router(routes_actions.router)
     app.include_router(routes_admin.router)
+    app.include_router(routes_admin_actions.router)
+    app.include_router(routes_home.router)
+    app.include_router(routes_architecture.router)
+    app.include_router(routes_market.router)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz():

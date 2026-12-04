@@ -107,6 +107,17 @@ What you'll see when things go wrong:
 - Lambda logs: `/aws/lambda/PokeManagerPipeline-Identify…`, `…-Grade…`, `…-MarkFailedFn…`.
 - Web logs: ECS → cluster → service → task → Logs.
 
+### Front-page refresh
+
+The `RefreshFrontPage` Lambda runs daily at 06:15 UTC (`DailyFrontPageRefresh`). It saves the latest Pokémon TCG news (Google News and PokemonBlog RSS), the "Coming soon" drops picked from those headlines, and the card shops near Boston (OpenStreetMap Overpass) to the `frontpage` table. A source that fails leaves yesterday's row in place. **Run it once after the first deploy** (`seed.py --demo` also runs it):
+
+```sh
+FN=$(aws cloudformation describe-stacks --stack-name PokeManagerPipeline --query "Stacks[0].Outputs[?OutputKey=='RefreshFrontPageName'].OutputValue" --output text)
+aws lambda invoke --function-name "$FN" /dev/stdout
+```
+
+If `shops#boston` reports `failed`, Overpass was busy; run it again later.
+
 ### Price refresh
 
 The `RefreshPrices` Lambda runs daily at 06:00 UTC (EventBridge Scheduler `DailyPriceRefresh`). It records each catalog card's TCGplayer market price from TCGdex and updates its raw price; graded prices are never changed. It logs counts only. To run it now:
@@ -146,6 +157,19 @@ PM_LIVE=1 .venv/bin/python -m pytest tests/scenarios -q
 
 Admins see every tool call at **Agent activity** (`/admin/activity`): users → sessions → each call's decision,
 Cedar rule, trusted facts vs what the agent sent, and a trace link.
+
+### Admin console (human in the loop)
+
+- Sign in as the admin user. `/` sends the admin to `/admin`, the live Agent activity feed, which updates every 3 s.
+  - Each decision shows a colour-coded verdict and a Low/Medium/High risk badge.
+  - **Why** expands to show the rule, the risk reasons, and the agent-sent vs trusted values.
+  - Use **Pause live updates** while presenting.
+- **Approvals** lists denied returns waiting for review. Open one to reach its node on the session timeline, enter a
+  reason, then choose **Approve exception** (refunds the item and records an `admin_override` row next to the deny)
+  or **Decline**.
+- A deny that includes `return-ownership` is never approvable.
+- **Orders** shows every user's orders; **Usage** shows sessions, deny rate, top rules and a 14-day chart.
+- **Architecture** (public) shows the AWS diagram.
 
 ## Tear down
 

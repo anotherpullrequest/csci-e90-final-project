@@ -1,0 +1,42 @@
+{% extends "_bare.html" if partial else "base.html" %}
+{% block title %}Agent activity · PokeManager{% endblock %}
+{% block content %}
+<div class="row" style="justify-content:space-between">
+  <h1>Agent activity</h1>
+  <label class="muted"><input type="checkbox" id="feed-pause" onchange="window.pmPaused = this.checked"> Pause live updates</label>
+</div>
+<div id="activity" hx-get="{{ poll_url }}" hx-trigger="every 3s [!window.pmPaused]" hx-select="#activity" hx-swap="outerHTML">
+<div class="tiles">
+  <div class="tile"><b>{{ tiles.calls_24h }}</b><span>calls, last 24 h</span></div>
+  <div class="tile"><b>{{ tiles.deny_rate }}%</b><span>denied</span></div>
+  <div class="tile"><b class="bad">{{ tiles.high }}</b><span>high risk shown</span></div>
+  <a class="tile" href="/admin/approvals"><b>{{ tiles.pending }}</b><span>waiting for review</span></a>
+</div>
+<form class="row" method="get" action="/admin">
+  <select name="decision" aria-label="Verdict"><option value="">Any verdict</option>
+    {% for d in ["allow", "deny", "confirm", "error", "approved", "declined"] %}<option value="{{ d }}" {{ 'selected' if f.decision == d }}>{{ d }}</option>{% endfor %}</select>
+  <select name="risk" aria-label="Risk"><option value="">Any risk</option>
+    {% for d in ["high", "medium", "low"] %}<option value="{{ d }}" {{ 'selected' if f.risk == d }}>{{ d }}</option>{% endfor %}</select>
+  <select name="rule" aria-label="Rule"><option value="">Any rule</option>
+    {% for r in rules %}<option value="{{ r }}" {{ 'selected' if f.rule == r }}>{{ kebab(r) }}</option>{% endfor %}</select>
+  <select name="user" aria-label="User"><option value="">Any user</option>
+    {% for u in users %}<option value="{{ u }}" {{ 'selected' if f.user == u }}>{{ emails.get(u, u) }}</option>{% endfor %}</select>
+  <select name="since" aria-label="Time range">
+    {% for s, label in [("1h", "Last hour"), ("24h", "Last 24 hours"), ("all", "All time")] %}<option value="{{ s }}" {{ 'selected' if f.since == s }}>{{ label }}</option>{% endfor %}</select>
+  <button class="btn" type="submit">Filter</button>
+</form>
+<div class="feed">
+{% for c in calls %}
+  <div class="panel call v-{{ c.verdict }}{% if seen and c.ts | int > seen %} new{% endif %}">
+    <div class="row" style="justify-content:space-between">
+      <span><strong>{{ c.time }}</strong> · {{ emails.get(c.user_sub, c.user_sub) }} · <code>{{ c.tool }}</code>
+        {% if c.agent_inputs %}<span class="muted">{{ c.agent_inputs.values() | join(" ") | truncate(40) }}</span>{% endif %}</span>
+      <span>{% include "_admin_pills.html" %}{% if c.rule_id %} <span class="muted">{{ kebab(c.rule_id) }}</span>{% endif %}</span>
+    </div>
+    {% include "_admin_why.html" %}
+    <a class="small" href="/admin/activity/{{ c.user_sub }}/{{ c.session_id }}#call-{{ c.sk }}">Open session timeline →</a>
+  </div>
+{% else %}<p class="muted">No agent activity yet.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}

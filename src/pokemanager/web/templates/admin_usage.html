@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Usage · PokeManager{% endblock %}
+{% block content %}
+<h1>Site usage</h1>
+{% if not s.sessions_all %}<p class="muted">No agent activity yet.</p>{% endif %}
+<div class="tiles">
+  <div class="tile"><b>{{ s.active_users }}</b><span>users with activity</span></div>
+  <div class="tile"><b>{{ s.sessions_24h }} / {{ s.sessions_7d }} / {{ s.sessions_all }}</b><span>chat sessions: 24 h / 7 d / all</span></div>
+  <div class="tile"><b>{{ s.deny_rate }}%</b><span>tool calls denied</span></div>
+  <div class="tile"><b>{{ s.orders_count }}</b><span>orders</span></div>
+  <div class="tile"><b>{{ s.returns_count }} · {{ s.refunds_cents | money }}</b><span>returns · refunded</span></div>
+</div>
+<div class="panel"><h2>Tool calls per day (last 14 days)</h2><canvas id="usage-chart" height="110" aria-label="Allowed and denied tool calls per day"></canvas></div>
+<div class="row" style="align-items:flex-start">
+  <table class="panel"><tr><th>Top rules that denied</th><th class="num">Count</th></tr>
+    {% for r, n in s.top_rules %}<tr><td>{{ r | replace("_", "-") }}</td><td class="num">{{ n }}</td></tr>
+    {% else %}<tr><td colspan="2" class="muted">None yet.</td></tr>{% endfor %}</table>
+  <table class="panel"><tr><th>Tool</th><th class="num">Calls</th></tr>
+    {% for t, n in s.per_tool.items() %}<tr><td>{{ t }}</td><td class="num">{{ n }}</td></tr>
+    {% else %}<tr><td colspan="2" class="muted">None yet.</td></tr>{% endfor %}</table>
+</div>
+<h2>By user</h2>
+<table class="panel">
+  <tr><th>User</th><th class="num">Sessions</th><th class="num">Allow</th><th class="num">Deny</th><th class="num">Error</th></tr>
+  {% for u in users %}
+  <tr data-allow="{{ u.allow }}" data-deny="{{ u.deny }}">
+    <td><a href="/admin/activity/{{ u.user_sub }}">{{ emails.get(u.user_sub, u.user_sub) }}</a></td>
+    <td class="num">{{ u.sessions }}</td><td class="num good">{{ u.allow }}</td><td class="num bad">{{ u.deny }}</td><td class="num">{{ u.error }}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No tool calls yet.</td></tr>{% endfor %}
+</table>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var data = {{ s.daily | tojson }};
+  var css = getComputedStyle(document.documentElement);
+  new Chart(document.getElementById("usage-chart"), {type: "bar",
+    data: {labels: data.map(function (d) { return d.day.slice(5); }), datasets: [
+      {label: "Allowed", data: data.map(function (d) { return d.allow; }), backgroundColor: css.getPropertyValue("--good").trim() || "#16a34a"},
+      {label: "Denied", data: data.map(function (d) { return d.deny; }), backgroundColor: css.getPropertyValue("--bad").trim() || "#dc2626"}]},
+    options: {responsive: true, scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true, ticks: {precision: 0}}}}});
+})();
+</script>
+{% endblock %}

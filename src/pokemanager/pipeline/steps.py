@@ -29,18 +29,13 @@ class Deps:
     def from_env(cls) -> "Deps":
         import boto3
 
-        from pokemanager.repos.tables import build_repos
+        from pokemanager.repos.tables import TABLE_SPECS, build_repos
 
         from botocore.config import Config
 
         s = Settings.from_env()
         bedrock_config = Config(retries={"max_attempts": 8, "mode": "adaptive"}, read_timeout=100, connect_timeout=10)
-        names = {"catalog": s.table_catalog, "prices": s.table_prices, "uploads": s.table_uploads,
-                 "inventory": s.table_inventory, "grading": s.table_grading, "sessions": s.table_sessions,
-                 "price_history": s.table_price_history,
-                 **{n: getattr(s, f"table_{n}") for n in ("listings", "wallets", "market_orders", "grading_orders",
-                                                          "shop_orders", "returns", "pending_confirmations",
-                                                          "decisions")}}
+        names = {n: getattr(s, f"table_{n}") for n in TABLE_SPECS}
         return cls(
             settings=s,
             s3=boto3.client("s3", region_name=s.region),

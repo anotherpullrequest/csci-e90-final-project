@@ -148,3 +148,20 @@ def test_return_twice_credits_once(env):
     assert call("return_order", args)["ok"] is True
     assert call("return_order", args)["ok"] is False
     assert env.wallets.budget_left("frank", "2026-11") == 53000 and len(env.returns.list("frank")) == 1
+
+
+def test_apply_refund_skips_window_when_told(env):
+    env.shop_orders.put({"user_sub": "frank", "order_id": "SO-OLD", "ordered_at": "2026-09-01", "items": [
+        {"item_id": "i1", "price_cents": 3000, "returned": False}]})
+    r = tools.apply_refund(env, "frank", "SO-OLD", "i1", "changed_mind", NOW, enforce_window=False)
+    assert r["ok"] and r["refund_cents"] == 3000
+    assert tools.apply_refund(env, "frank", "SO-OLD", "i1", "changed_mind", NOW, enforce_window=False)["error"] \
+        == "already returned"
+
+
+def test_apply_refund_enforces_window_and_owner(env):
+    env.shop_orders.put({"user_sub": "frank", "order_id": "SO-OLD", "ordered_at": "2026-09-01", "items": [
+        {"item_id": "i1", "price_cents": 3000, "returned": False}]})
+    assert tools.apply_refund(env, "frank", "SO-OLD", "i1", "changed_mind", NOW)["error"] == "window"
+    assert tools.apply_refund(env, "bob", "SO-OLD", "i1", "changed_mind", NOW,
+                              enforce_window=False)["error"] == "not owner"

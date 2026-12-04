@@ -89,3 +89,10 @@ def test_unknown_set_param_renders_all(client, seeded, series_catalog):
 def test_tiles_use_small_images(client, seeded, series_catalog):
     t = client.get("/?set=sv03.5&missing=1").text
     assert "https://img/025/low.webp" in t and "https://img/199/low.webp" in t and "high.png" not in t
+
+
+def test_missing_tile_links_to_marketplace(client, seeded, series_catalog, deps):
+    deps.repos.listings.put({"listing_id": "L-P", "card_id": "sv03.5-025", "price_cents": 1250, "status": "active",
+                             "seller_name": "CardBarn", "seller_verified": True})
+    t = client.get("/?set=sv03.5&missing=1").text
+    assert "For sale from $12.50" in t and 'href="/marketplace?q=Pikachu"' in t

@@ -24,6 +24,7 @@ class Settings:
     table_returns: str
     table_pending_confirmations: str
     table_decisions: str
+    table_frontpage: str
     cognito_domain: str
     cognito_client_id: str
     cognito_user_pool_id: str

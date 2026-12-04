@@ -12,17 +12,11 @@ from pokemanager.web.app import money
 from pokemanager.web.auth import current_user
 from pokemanager.web.gateway_client import GatewayClient, ToolOutcome, get_gateway
 from pokemanager.web.routes_chat import DictStore, chat_session_id, chat_store
+from pokemanager.web.security import same_origin
 from pokemanager.web.tokens import access_token
 
 router = APIRouter()
 EXPIRED = "This confirmation expired; ask again."
-
-
-def same_origin(request: Request) -> None:
-    """Reject cross-site form posts (cookies are SameSite=Lax; this closes the rest)."""
-    origin = request.headers.get("origin")
-    if origin and origin.rstrip("/") != request.app.state.settings.base_url.rstrip("/"):
-        raise HTTPException(403, "cross-origin request")
 
 
 def outcome_html(tool: str, args: dict, out: ToolOutcome, amount_cents: int | None = None) -> str:

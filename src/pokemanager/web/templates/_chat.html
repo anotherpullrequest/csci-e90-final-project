@@ -2,7 +2,8 @@
   <button type="button" class="chat-toggle" id="chat-toggle" aria-expanded="false">Assistant</button>
   <div class="chat-body" hidden>
     <div class="chat-head"><strong>Assistant</strong>
-      <button type="button" class="linkish" hx-post="/chat/new" hx-target="#chat-log" hx-swap="innerHTML">New chat</button></div>
+      <span class="chat-head-actions"><button type="button" class="linkish" hx-post="/chat/new" hx-target="#chat-log" hx-swap="innerHTML">New chat</button>
+      <button type="button" class="chat-close" id="chat-close" aria-label="Close assistant" title="Close">&times;</button></span></div>
     <div id="chat-log" class="chat-log" aria-live="polite"><p class="muted">Ask about your collection, grading, the marketplace or your Shop orders.</p></div>
     <form id="chat-form" class="chat-form" hx-post="/chat" hx-target="#chat-log" hx-swap="beforeend"
           hx-on::after-request="this.reset()">
@@ -21,7 +22,12 @@
   }
   var saved = null; try { saved = localStorage.getItem("pm-chat-open"); } catch (e) {}
   setOpen(saved === "1");
-  toggle.addEventListener("click", function () { setOpen(body.hidden); });
+  document.body.classList.add("has-chat");
+  toggle.addEventListener("click", function () { setOpen(true); panel.querySelector("input").focus(); });
+  document.getElementById("chat-close").addEventListener("click", function () { setOpen(false); toggle.focus(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !body.hidden && panel.contains(document.activeElement)) { setOpen(false); toggle.focus(); }
+  });
   function stream(el) {
     var url = el.getAttribute("data-stream"); el.removeAttribute("data-stream");
     var text = document.createElement("div"); text.className = "bot-text"; var started = false;

@@ -23,7 +23,7 @@ from pokemanager.prices.sample import sample_walk  # noqa: E402
 
 SEED_DIR = ROOT / "data" / "seed"
 TABLES = ("catalog", "prices", "uploads", "inventory", "grading", "sessions", "price_history", "listings", "wallets",
-          "market_orders", "grading_orders", "shop_orders", "returns", "pending_confirmations", "decisions")
+          "market_orders", "grading_orders", "shop_orders", "returns", "pending_confirmations", "decisions", "frontpage")
 FRANK = "frank@example.com"
 FRANK_COUNT, FRANK_TOP, FRANK_SPREAD_DAYS = 500, 25, 700
 # Sets the author asked to see in Frank's collection: set id -> (how many, how many are its most valuable).
@@ -223,6 +223,12 @@ def main(argv=None) -> int:
                 for (email, group), name in zip(DEMO_USERS[:2], ("frank", "bob"))}
         now = datetime.now(UTC)
         print("demo:", seed_demo(env.repos, subs, now.date(), int(now.timestamp())))
+        from pokemanager.frontpage.refresh import refresh_front_page
+        try:
+            with httpx.Client() as fp_client:
+                print("front page:", refresh_front_page(env.repos, fp_client, int(now.timestamp())))
+        except Exception as e:  # noqa: BLE001 - front-page content is best effort; the demo reset must finish
+            print("front page refresh failed:", type(e).__name__, file=sys.stderr)
     return 0
 
 

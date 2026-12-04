@@ -1,0 +1,16 @@
+<details class="why"><summary>Why</summary>
+  {% if c.rule_text %}<p><strong>{{ kebab(c.rule_id) }}</strong>: {{ c.rule_text }}</p>{% endif %}
+  {% if c.reasons %}<ul class="reasons">{% for w in c.reasons %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+  <p class="muted">source: {{ c.source }}{% if c.source == "button" %} (reported by the web app){% endif %}
+    · {{ c.latency_ms if c.latency_ms is not none else "?" }} ms
+    {% if c.also %} · also matched: {{ c.also | map("replace", "_", "-") | join(", ") }}{% endif %}
+    {% if c.trace_url %} · <a href="{{ c.trace_url }}" target="_blank" rel="noopener">Open trace</a> <span class="muted">{{ c.trace_id }}</span>{% endif %}</p>
+  {% if c["keys"] %}
+  <table>
+    <tr><th>Field</th><th>Agent sent</th><th>Trusted value</th></tr>
+    {% for k, sent, trusted, differs in c["keys"] %}
+    <tr {% if differs %}class="diff"{% endif %}><td>{{ k }}</td><td>{{ sent }}</td><td>{{ trusted }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</details>

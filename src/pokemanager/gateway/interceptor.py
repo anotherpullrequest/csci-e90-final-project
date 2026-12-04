@@ -125,7 +125,8 @@ def _request(ctx: Ctx, req: dict) -> dict:
             # Normalized inputs (as load_facts saw them), so a confirmation's key matches what consume() builds.
             "user_sub": sub, "tool": tool, "facts": rewritten,
             "agent_inputs": {k: rewritten[k] for k in AGENT_INPUTS.get(tool, ()) if k in rewritten},
-            "raw_inputs": {k: raw[k] for k in AGENT_INPUTS.get(tool, ()) if k in raw},
+            # What the agent sent for its own inputs and for any trusted field it tried to set (forgery evidence).
+            "raw_inputs": {k: raw[k] for k in raw if k in AGENT_INPUTS.get(tool, ()) or k in rewritten},
             "t0": time.time()}, now)
     return {"interceptorOutputVersion": "1.0", "mcp": {"transformedGatewayRequest": {"body": body}}}
 
@@ -152,11 +153,11 @@ def _response(ctx: Ctx, req: dict, resp: dict) -> dict:
             out_body = d
         source = "confirm" if confirmation_id else ("button" if _header(headers, "X-Pm-Source") == "button"
                                                     else "agent")
-        trusted = {k: v for k, v in facts.items() if k not in stash.get("agent_inputs", {})
-                   and k not in TRUSTED_KEYS_DROP}
+        trusted = {k: v for k, v in facts.items() if k not in TRUSTED_KEYS_DROP}
         row = {"user_sub": sub, "session_id": _header(headers, "X-Pm-Session") or "none", "ts": now,
                "call_id": str(reqbody.get("id")), "tool": tool, "decision": decision, "rule_id": rule,
                "rules_matched": matched, "rules_denied": denied_rules(body), "trusted_facts": trusted, "agent_inputs": stash.get("agent_inputs") or {},
+               "raw_inputs": stash.get("raw_inputs") or {},
                "latency_ms": int((time.time() - stash["t0"]) * 1000) if "t0" in stash else None,
                "trace_id": _header(headers, "X-Amzn-Trace-Id"), "source": source, "severity": "normal"}
         ctx.repos.decisions.record(row)

@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Architecture · PokeManager{% endblock %}
+{% block content %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* The design artifact's look, scoped to this page. */
+.arch { --a-bg:#f5f6f9; --a-surface:#ffffff; --a-fg:#1a1f2c; --a-muted:#5b6377; --a-line:#d5d9e3; --a-accent:#3d4fd1;
+  --a-allow:#1f8a4c; --a-deny:#c43c3c; --z-web:#e8edf8; --z-ai:#fbf1de; --z-agent:#e2f3f0; --z-data:#efe8f8;
+  --display:"Space Grotesk","Segoe UI",system-ui,sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .arch {
+  --a-bg:#12151d; --a-surface:#1a1e29; --a-fg:#e6e8ef; --a-muted:#9aa2b6; --a-line:#2e3445; --a-accent:#8d9bff;
+  --a-allow:#4cc27e; --a-deny:#f07272; --z-web:#1b2233; --z-ai:#2a2416; --z-agent:#152a27; --z-data:#241d33; } }
+:root[data-theme="dark"] .arch { --a-bg:#12151d; --a-surface:#1a1e29; --a-fg:#e6e8ef; --a-muted:#9aa2b6; --a-line:#2e3445;
+  --a-accent:#8d9bff; --a-allow:#4cc27e; --a-deny:#f07272; --z-web:#1b2233; --z-ai:#2a2416; --z-agent:#152a27; --z-data:#241d33; }
+.arch { background:var(--a-bg); color:var(--a-fg); font:15px/1.6 var(--body); border-radius:16px; padding:32px clamp(16px, 3vw, 32px) 48px; }
+.arch header { display:grid; gap:10px; margin-bottom:28px; }
+.arch .eyebrow { font:500 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--a-accent); }
+.arch h1 { font:700 clamp(30px, 5vw, 44px)/1.1 var(--display); margin:0; text-wrap:balance; }
+.arch h2 { font:600 22px/1.25 var(--display); margin:0 0 6px; text-wrap:balance; }
+.arch .lede { max-width:68ch; color:var(--a-muted); margin:0; }
+.arch section { display:grid; gap:14px; margin-top:44px; }
+.arch section > p { max-width:70ch; margin:0; color:var(--a-muted); }
+.arch figure { margin:0; background:var(--a-surface); border:1px solid var(--a-line); border-radius:12px; overflow:hidden; }
+.arch .scroll { overflow-x:auto; padding:16px; }
+.arch .scroll svg { display:block; width:100%; min-width:920px; height:auto; color:var(--a-muted); }
+.arch figcaption { border-top:1px solid var(--a-line); padding:12px 16px; font-size:13.5px; color:var(--a-muted); }
+.arch code, .arch .mono { font-family:var(--mono); font-size:.9em; }
+.arch .zone-web { fill:var(--z-web); } .arch .zone-ai { fill:var(--z-ai); }
+.arch .zone-agent { fill:var(--z-agent); } .arch .zone-data { fill:var(--z-data); }
+.arch .zone-gw { fill:var(--a-surface); stroke:var(--a-line); stroke-dasharray:4 4; }
+.arch .box { fill:var(--a-surface); stroke:var(--a-line); stroke-width:1.2; }
+.arch .box-key { fill:var(--a-surface); stroke:var(--a-accent); stroke-width:1.8; }
+.arch .zl { font:600 11px var(--mono); letter-spacing:.08em; fill:var(--a-muted); }
+.arch .bt { font:600 13px var(--body); fill:var(--a-fg); }
+.arch .bs { font:400 11px var(--body); fill:var(--a-muted); }
+.arch .lbl { font:500 11px var(--body); fill:var(--a-muted); }
+.arch .lbl-mono { font:500 11px var(--mono); fill:var(--a-fg); }
+.arch .edge { fill:none; stroke:currentColor; stroke-width:1.4; }
+.arch .edge-dash { fill:none; stroke:currentColor; stroke-width:1.4; stroke-dasharray:5 4; }
+.arch .edge-key { fill:none; stroke:var(--a-accent); stroke-width:1.8; }
+.arch .deny-e { fill:none; stroke:var(--a-deny); stroke-width:1.8; }
+.arch .allow-e { fill:none; stroke:var(--a-allow); stroke-width:1.8; }
+.arch .t-deny { font:600 11px var(--mono); fill:var(--a-deny); }
+.arch .t-allow { font:600 11px var(--mono); fill:var(--a-allow); }
+.arch .life { stroke:var(--a-line); stroke-width:1.2; stroke-dasharray:3 4; }
+.arch .mk { fill:currentColor; } .arch .mk-key { fill:var(--a-accent); }
+.arch .mk-deny { fill:var(--a-deny); } .arch .mk-allow { fill:var(--a-allow); }
+.arch .tbl { overflow-x:auto; background:var(--a-surface); border:1px solid var(--a-line); border-radius:12px; }
+.arch table { border-collapse:collapse; width:100%; font-size:14px; }
+.arch th, .arch td { text-align:left; padding:9px 14px; border-bottom:1px solid var(--a-line); vertical-align:top; }
+.arch th { font:600 11px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--a-muted); }
+.arch tr:last-child td { border-bottom:0; }
+.arch td:first-child { white-space:nowrap; }
+.arch .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; }
+.arch .grid2 > * { min-width:0; }
+.arch .svc { background:var(--a-surface); border:1px solid var(--a-line); border-radius:12px; padding:14px 16px; }
+.arch .svc h3 { font:600 14px var(--display); margin:0 0 6px; }
+.arch .svc ul { margin:0; padding-left:18px; color:var(--a-muted); font-size:14px; }
+</style>
+<div class="arch">
+<header>
+<span class="eyebrow">CSCI E-90 · Final project · As built, December 2026</span>
+<h1>PokeManager Architecture</h1>
+<p class="lede">A Pokémon card collection manager on AWS. Photograph your cards and Claude on Bedrock identifies and pre-grades them. A collection assistant on AgentCore can buy, list, grade and return cards for you. Every one of those actions passes a Cedar policy that decides on facts the agent can't change, and an admin watches every decision and can step in.</p>
+</header>
+
+<section>
+  <h2>System overview</h2>
+  <p>Four areas: the web app, the photo pipeline and daily jobs, the AgentCore assistant with its governed Gateway, and the data and audit stores the admin console reads.</p>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1180 700" role="img" aria-label="System overview: browser through CloudFront and ALB to a FastAPI app on Fargate; Cognito sign-in; chat goes to an AgentCore Runtime assistant whose tool calls pass a request interceptor, Cedar policy, tool Lambdas and a response interceptor that records a decision; photos upload to S3 and run through Step Functions for identification and grading with Claude; daily scheduled jobs refresh prices and the front page; the admin console reads decisions and approves return exceptions.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="ark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-key" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="zone-web" x="180" y="28" width="580" height="112" rx="12"/>
+      <text class="zl" x="192" y="46">WEB · ECS FARGATE</text>
+      <rect class="zone-agent" x="360" y="196" width="560" height="234" rx="12"/>
+      <text class="zl" x="372" y="214">AMAZON BEDROCK AGENTCORE</text>
+      <rect class="zone-gw" x="580" y="234" width="325" height="176" rx="10"/>
+      <text class="zl" x="895" y="252" text-anchor="end">GATEWAY</text>
+      <rect class="zone-ai" x="20" y="470" width="900" height="210" rx="12"/>
+      <text class="zl" x="32" y="488">PHOTO PIPELINE · DAILY JOBS</text>
+      <rect class="zone-data" x="950" y="196" width="212" height="484" rx="12"/>
+      <text class="zl" x="962" y="214">DATA &amp; AUDIT</text>
+
+      <rect class="box" x="20" y="60" width="130" height="56" rx="8"/>
+      <text class="bt" x="34" y="84">Browser</text><text class="bs" x="34" y="102">collector or admin</text>
+      <rect class="box" x="200" y="60" width="140" height="56" rx="8"/>
+      <text class="bt" x="214" y="84">CloudFront</text><text class="bs" x="214" y="102">HTTPS</text>
+      <rect class="box" x="390" y="60" width="120" height="56" rx="8"/>
+      <text class="bt" x="404" y="84">ALB</text><text class="bs" x="404" y="102">origin only</text>
+      <rect class="box" x="560" y="60" width="180" height="56" rx="8"/>
+      <text class="bt" x="574" y="84">FastAPI web app</text><text class="bs" x="574" y="102">pages · chat · admin console</text>
+      <rect class="box" x="1000" y="60" width="160" height="56" rx="8"/>
+      <text class="bt" x="1014" y="84">Cognito</text><text class="bs" x="1014" y="102">collector · admin roles</text>
+      <path class="edge" d="M150,88 H198" marker-end="url(#ar)"/>
+      <path class="edge" d="M340,88 H388" marker-end="url(#ar)"/>
+      <path class="edge" d="M510,88 H558" marker-end="url(#ar)"/>
+      <path class="edge" d="M740,88 H998" marker-end="url(#ar)"/>
+      <text class="lbl" x="870" y="80" text-anchor="middle">sign-in</text>
+
+      <rect class="box" x="170" y="244" width="150" height="56" rx="8"/>
+      <text class="bt" x="184" y="268">Bedrock · Claude</text><text class="bs" x="184" y="286">assistant reasoning</text>
+      <path class="edge" d="M322,272 H378" marker-start="url(#ar)" marker-end="url(#ar)"/>
+      <text class="lbl" x="350" y="264" text-anchor="middle">reason</text>
+
+      <rect class="box" x="380" y="240" width="170" height="60" rx="8"/>
+      <text class="bt" x="394" y="264">Runtime</text><text class="bs" x="394" y="282">Strands assistant</text>
+      <rect class="box" x="380" y="370" width="170" height="48" rx="8"/>
+      <text class="bt" x="394" y="390">Session history</text><text class="bs" x="394" y="406">per chat session</text>
+      <path class="edge" d="M465,300 V368" marker-end="url(#ar)"/>
+
+      <rect class="box-key" x="600" y="262" width="130" height="56" rx="8"/>
+      <text class="bt" x="612" y="284">Request</text><text class="bt" x="612" y="300">interceptor λ</text>
+      <rect class="box-key" x="750" y="262" width="130" height="56" rx="8"/>
+      <text class="bt" x="762" y="286">Cedar policy</text><text class="bs" x="762" y="304">allow / deny</text>
+      <rect class="box" x="750" y="340" width="130" height="56" rx="8"/>
+      <text class="bt" x="762" y="364">Tool λs</text><text class="bs" x="762" y="382">buy · list · grade · return</text>
+      <rect class="box" x="600" y="340" width="130" height="56" rx="8"/>
+      <text class="bt" x="612" y="362">Response</text><text class="bt" x="612" y="378">interceptor λ</text>
+      <path class="edge-key" d="M550,282 H598" marker-end="url(#ark)"/>
+      <text class="lbl" x="575" y="276" text-anchor="middle">tool call</text>
+      <path class="edge-key" d="M730,290 H748" marker-end="url(#ark)"/>
+      <path class="edge" d="M815,318 V338" marker-end="url(#ar)"/>
+      <text class="lbl" x="822" y="333">allow</text>
+      <path class="edge" d="M750,368 H732" marker-end="url(#ar)"/>
+      <path class="edge" d="M600,352 H530 V302" marker-end="url(#ar)"/>
+      <text class="lbl" x="565" y="364" text-anchor="middle">result / deny</text>
+
+      <path class="edge" d="M610,116 V172 H465 V238" marker-end="url(#ar)"/>
+      <text class="lbl" x="537" y="189" text-anchor="middle">chat (SSE) + your token</text>
+      <path class="edge" d="M720,116 V150 H1170 V418 H1147" marker-end="url(#ar)"/>
+      <text class="lbl" x="955" y="143" text-anchor="middle">admin console: live decisions, approve exceptions</text>
+
+      <rect class="box" x="40" y="540" width="130" height="56" rx="8"/>
+      <text class="bt" x="54" y="564">S3 photos</text><text class="bs" x="54" y="582">front + back</text>
+      <rect class="box" x="225" y="540" width="130" height="56" rx="8"/>
+      <text class="bt" x="239" y="564">EventBridge</text><text class="bs" x="239" y="582">upload complete</text>
+      <rect class="box" x="410" y="540" width="130" height="56" rx="8"/>
+      <text class="bt" x="424" y="564">Step Functions</text><text class="bs" x="424" y="582">process card</text>
+      <rect class="box" x="590" y="505" width="170" height="56" rx="8"/>
+      <text class="bt" x="604" y="529">Identify λ</text><text class="bs" x="604" y="547">Claude vision → catalog</text>
+      <rect class="box" x="590" y="585" width="170" height="56" rx="8"/>
+      <text class="bt" x="604" y="609">Grade λ</text><text class="bs" x="604" y="627">Claude vision + fee math</text>
+      <rect class="box" x="780" y="545" width="125" height="72" rx="8"/>
+      <text class="bt" x="792" y="567">Scheduler</text><text class="bs" x="792" y="585">06:00 price refresh</text><text class="bs" x="792" y="601">06:15 news + shops</text>
+      <path class="edge" d="M170,568 H223" marker-end="url(#ar)"/>
+      <path class="edge" d="M355,568 H408" marker-end="url(#ar)"/>
+      <path class="edge" d="M540,568 H565 V533 H588" marker-end="url(#ar)"/>
+      <path class="edge" d="M565,568 V613 H588" marker-end="url(#ar)"/>
+      <path class="edge" d="M85,116 V538" marker-end="url(#ar)"/>
+      <text class="lbl" x="95" y="450">presigned upload</text>
+      <path class="edge" d="M905,580 H963" marker-end="url(#ar)"/>
+
+      <rect class="box" x="965" y="222" width="180" height="130" rx="8"/>
+      <text class="bt" x="979" y="246">DynamoDB</text>
+      <text class="bs" x="979" y="266">inventory · prices · grading</text>
+      <text class="bs" x="979" y="284">listings · wallets · orders</text>
+      <text class="bs" x="979" y="302">shop orders · returns</text>
+      <text class="bs" x="979" y="320">confirmations · front page</text>
+      <rect class="box-key" x="965" y="390" width="180" height="56" rx="8"/>
+      <text class="bt" x="979" y="414">decisions table</text><text class="bs" x="979" y="432">every allow / deny + override</text>
+      <rect class="box" x="965" y="466" width="180" height="56" rx="8"/>
+      <text class="bt" x="979" y="490">CloudWatch</text><text class="bs" x="979" y="508">logs + agent traces</text>
+      <rect class="box" x="965" y="566" width="180" height="56" rx="8"/>
+      <text class="bt" x="979" y="590">Grading guide</text><text class="bs" x="979" y="608">Knowledge Base, if configured</text>
+
+      <path class="edge-key" d="M665,262 V226 H963" marker-end="url(#ark)"/>
+      <text class="lbl" x="815" y="220" text-anchor="middle">look up trusted facts</text>
+      <path class="edge" d="M880,346 H963" marker-end="url(#ar)"/>
+      <text class="lbl" x="921" y="340" text-anchor="middle">r/w</text>
+      <path class="edge-key" d="M665,396 V420 H963" marker-end="url(#ark)"/>
+      <text class="lbl" x="815" y="414" text-anchor="middle">decision row</text>
+      <path class="edge-dash" d="M905,430 V494 H963" marker-end="url(#ar)"/>
+      <text class="lbl" x="912" y="462">traces</text>
+      <path class="edge" d="M760,640 H940 V610 H963" marker-end="url(#ar)"/>
+      <text class="lbl" x="850" y="656" text-anchor="middle">grading standards</text>
+    </svg>
+    </div>
+    <figcaption>The Gateway path is the core of the project. Every assistant action goes through the request interceptor (which loads the real price, owner and budget), then Cedar, then the tool, and each call leaves a row in the decisions table. The Confirm button and the Card page's grade button use the same Gateway tools with your sign-in, so they show up in the same audit trail.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>A governed purchase, step by step</h2>
+  <p>The assistant only sends the listing ID. The price, market value, budget and confirmation status come from DynamoDB. A purchase over $100 is denied until you click Confirm yourself, and the web app, not the agent, retries the call.</p>
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1080 610" role="img" aria-label="Sequence: the assistant calls buy_listing with only the listing ID; the request interceptor loads price, market value, budget and confirmation from DynamoDB; Cedar denies with confirm-large-purchase; after the user clicks Confirm, the web app calls the same tool with the user's token, Cedar allows, and the tool writes the order and wallet debit.">
+      <defs>
+        <marker id="sq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="sqd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-deny" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="sqa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-allow" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="box" x="10" y="16" width="140" height="44" rx="8"/><text class="bt" x="80" y="43" text-anchor="middle">You · web app</text>
+      <rect class="box" x="190" y="16" width="140" height="44" rx="8"/><text class="bt" x="260" y="43" text-anchor="middle">Assistant</text>
+      <rect class="box-key" x="370" y="16" width="140" height="44" rx="8"/><text class="bt" x="440" y="43" text-anchor="middle">Request intercept.</text>
+      <rect class="box-key" x="550" y="16" width="140" height="44" rx="8"/><text class="bt" x="620" y="43" text-anchor="middle">Cedar policy</text>
+      <rect class="box" x="730" y="16" width="140" height="44" rx="8"/><text class="bt" x="800" y="43" text-anchor="middle">Tool λ</text>
+      <rect class="box" x="910" y="16" width="140" height="44" rx="8"/><text class="bt" x="980" y="43" text-anchor="middle">DynamoDB</text>
+      <line class="life" x1="80" y1="60" x2="80" y2="595"/>
+      <line class="life" x1="260" y1="60" x2="260" y2="595"/>
+      <line class="life" x1="440" y1="60" x2="440" y2="595"/>
+      <line class="life" x1="620" y1="60" x2="620" y2="595"/>
+      <line class="life" x1="800" y1="60" x2="800" y2="595"/>
+      <line class="life" x1="980" y1="60" x2="980" y2="595"/>
+      <path class="edge" d="M80,100 H258" marker-end="url(#sq)"/>
+      <text class="lbl" x="170" y="93" text-anchor="middle">“buy listing L-42”</text>
+      <path class="edge" d="M260,140 H438" marker-end="url(#sq)"/>
+      <text class="lbl-mono" x="350" y="133" text-anchor="middle">buy_listing(L-42)</text>
+      <path class="edge" d="M440,180 H978" marker-end="url(#sq)"/>
+      <text class="lbl" x="710" y="173" text-anchor="middle">look up price, market value, budget left, confirmation</text>
+      <path class="edge-dash" d="M980,220 H442" marker-end="url(#sq)"/>
+      <text class="lbl" x="710" y="213" text-anchor="middle">$150 · market $148 · $500 left · not confirmed</text>
+      <path class="edge" d="M440,260 H618" marker-end="url(#sq)"/>
+      <text class="lbl" x="530" y="253" text-anchor="middle">trusted facts</text>
+      <path class="deny-e" d="M620,300 H262" marker-end="url(#sqd)"/>
+      <text class="t-deny" x="440" y="293" text-anchor="middle">DENY · confirm-large-purchase · logged</text>
+      <path class="edge" d="M260,340 H82" marker-end="url(#sq)"/>
+      <text class="lbl" x="170" y="333" text-anchor="middle">“needs your OK” [Confirm]</text>
+      <line class="life" x1="10" y1="372" x2="1070" y2="372"/>
+      <text class="lbl" x="1066" y="366" text-anchor="end">you click Confirm $150</text>
+      <path class="edge" d="M80,410 H438" marker-end="url(#sq)"/>
+      <text class="lbl" x="260" y="403" text-anchor="middle">same tool, your token (not the agent)</text>
+      <path class="edge" d="M440,450 H978" marker-end="url(#sq)"/>
+      <text class="lbl" x="710" y="443" text-anchor="middle">mark confirmed (single use, 10 min), re-read facts</text>
+      <path class="edge" d="M440,490 H618" marker-end="url(#sq)"/>
+      <text class="lbl" x="530" y="483" text-anchor="middle">confirmed = true</text>
+      <path class="allow-e" d="M620,530 H798" marker-end="url(#sqa)"/>
+      <text class="t-allow" x="710" y="523" text-anchor="middle">ALLOW · logged</text>
+      <path class="edge" d="M800,570 H978" marker-end="url(#sq)"/>
+      <text class="lbl" x="890" y="563" text-anchor="middle">order + wallet debit</text>
+    </svg>
+    </div>
+    <figcaption>A poisoned listing relies on the same path. If the model is talked into “buy all 5 copies”, each extra call still hits <code>over-budget</code> or <code>confirm-large-purchase</code>, because the facts Cedar sees never came from the model.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Human in the loop</h2>
+  <p>The admin console shows every decision live, colour-coded and scored Low, Medium or High risk, with the rule and the agent-sent vs trusted values behind it. A return the policy denied can be approved as an exception: the refund runs through the same code as the return tool, and the approval is recorded as a new row beside the original deny, which is never changed. A deny for someone else's order can never be approved.</p>
+</section>
+
+<section>
+  <h2>Cedar policies</h2>
+  <p>Default deny, and any matching forbid wins. Each rule's id is what the admin console shows next to a denial.</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Rule</th><th>Tools</th><th>Denies when</th></tr></thead>
+    <tbody>
+      {% for name, tools, text in rules %}<tr><td class="mono">{{ name }}</td><td class="mono">{{ tools }}</td><td>{{ text }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>AWS services</h2>
+  <div class="grid2">
+    {% for group, items in services %}<div class="svc"><h3>{{ group }}</h3><ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul></div>
+    {% endfor %}
+  </div>
+</section>
+</div>
+{% endblock %}
