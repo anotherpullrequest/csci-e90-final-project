@@ -34,7 +34,7 @@ The author works in cloud, AI and security, and wants hands-on experience with t
 - The web storefront, chat widget, live pricing API and scheduled price refresh. These are Tier 2 (appendix only).
 - Real payments, a real refund flow, or real customer data. All customers and orders are fake.
 - A production-grade search engine. `web_search` serves a small fixed set of pages.
-- Comparing against, or reusing code from, the author's earlier "AI Guardian" project. The course requires original work done only for this course.
+- Reusing code from earlier projects. The course requires original work done only for this course.
 
 **Anti-goals (a failure even if it technically works)**
 - A Cedar "deny" that only happens because the agent typed honest inputs. The dashboard must never claim credit that belongs to a different layer.

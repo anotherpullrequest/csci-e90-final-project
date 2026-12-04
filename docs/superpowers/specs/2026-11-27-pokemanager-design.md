@@ -15,7 +15,7 @@ PokeManager is a website for managing your own Pokémon card collection:
 
 Every assistant action is authorized by Cedar policy, based on trusted facts. An admin page shows every user, session and policy decision, and links to the full AgentCore traces.
 
-**Why:** the idea doesn't need to be original. The goal is to show AWS AI services, and AWS services generally, working together in a real app. The governance part (policies, traceability) is kept from the original idea because the author works in cloud, AI and security. Grading, vision and a real website are new ground compared with the author's earlier "AI Guardian" project.
+**Why:** the idea doesn't need to be original. The goal is to show AWS AI services, and AWS services generally, working together in a real app. The governance part (policies, traceability) is kept from the original idea because the author works in cloud, AI and security.
 
 **Graded on:** a working system, an 8+ minute demo, a 2–3 minute summary video (normal speed), and a write-up detailed enough to replicate. "Works on camera, every take" matters more than breadth.
 
@@ -35,7 +35,7 @@ Every assistant action is authorized by Cedar policy, based on trusted facts. An
 **Non-goals**
 - Real money, real marketplaces, or real grading submissions. The marketplace, wallet and grading orders are all simulated.
 - An accurate grading model. The output is decision help with a range, not a promise.
-- Bedrock Guardrails / prompt-injection screening. That's AI Guardian territory, so this project stays out of it. The listing-description injection (scene 9) is there to show that **Cedar holds even when the model is steered**.
+- Bedrock Guardrails / prompt-injection screening is out of scope. The listing-description injection (scene 9) is there to show that **Cedar holds even when the model is steered**.
 - Mobile app, live camera capture, batch scanning of binder pages.
 
 **Anti-goals**
