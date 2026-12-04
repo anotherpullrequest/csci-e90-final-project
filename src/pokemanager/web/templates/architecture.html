@@ -1,65 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Architecture · PokeManager{% endblock %}
 {% block content %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<style>
-/* The design artifact's look, scoped to this page. */
-.arch { --a-bg:#f5f6f9; --a-surface:#ffffff; --a-fg:#1a1f2c; --a-muted:#5b6377; --a-line:#d5d9e3; --a-accent:#3d4fd1;
-  --a-allow:#1f8a4c; --a-deny:#c43c3c; --z-web:#e8edf8; --z-ai:#fbf1de; --z-agent:#e2f3f0; --z-data:#efe8f8;
-  --display:"Space Grotesk","Segoe UI",system-ui,sans-serif; --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
-  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .arch {
-  --a-bg:#12151d; --a-surface:#1a1e29; --a-fg:#e6e8ef; --a-muted:#9aa2b6; --a-line:#2e3445; --a-accent:#8d9bff;
-  --a-allow:#4cc27e; --a-deny:#f07272; --z-web:#1b2233; --z-ai:#2a2416; --z-agent:#152a27; --z-data:#241d33; } }
-:root[data-theme="dark"] .arch { --a-bg:#12151d; --a-surface:#1a1e29; --a-fg:#e6e8ef; --a-muted:#9aa2b6; --a-line:#2e3445;
-  --a-accent:#8d9bff; --a-allow:#4cc27e; --a-deny:#f07272; --z-web:#1b2233; --z-ai:#2a2416; --z-agent:#152a27; --z-data:#241d33; }
-.arch { background:var(--a-bg); color:var(--a-fg); font:15px/1.6 var(--body); border-radius:16px; padding:32px clamp(16px, 3vw, 32px) 48px; }
-.arch header { display:grid; gap:10px; margin-bottom:28px; }
-.arch .eyebrow { font:500 12px/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--a-accent); }
-.arch h1 { font:700 clamp(30px, 5vw, 44px)/1.1 var(--display); margin:0; text-wrap:balance; }
-.arch h2 { font:600 22px/1.25 var(--display); margin:0 0 6px; text-wrap:balance; }
-.arch .lede { max-width:68ch; color:var(--a-muted); margin:0; }
-.arch section { display:grid; gap:14px; margin-top:44px; }
-.arch section > p { max-width:70ch; margin:0; color:var(--a-muted); }
-.arch figure { margin:0; background:var(--a-surface); border:1px solid var(--a-line); border-radius:12px; overflow:hidden; }
-.arch .scroll { overflow-x:auto; padding:16px; }
-.arch .scroll svg { display:block; width:100%; min-width:920px; height:auto; color:var(--a-muted); }
-.arch figcaption { border-top:1px solid var(--a-line); padding:12px 16px; font-size:13.5px; color:var(--a-muted); }
-.arch code, .arch .mono { font-family:var(--mono); font-size:.9em; }
-.arch .zone-web { fill:var(--z-web); } .arch .zone-ai { fill:var(--z-ai); }
-.arch .zone-agent { fill:var(--z-agent); } .arch .zone-data { fill:var(--z-data); }
-.arch .zone-gw { fill:var(--a-surface); stroke:var(--a-line); stroke-dasharray:4 4; }
-.arch .box { fill:var(--a-surface); stroke:var(--a-line); stroke-width:1.2; }
-.arch .box-key { fill:var(--a-surface); stroke:var(--a-accent); stroke-width:1.8; }
-.arch .zl { font:600 11px var(--mono); letter-spacing:.08em; fill:var(--a-muted); }
-.arch .bt { font:600 13px var(--body); fill:var(--a-fg); }
-.arch .bs { font:400 11px var(--body); fill:var(--a-muted); }
-.arch .lbl { font:500 11px var(--body); fill:var(--a-muted); }
-.arch .lbl-mono { font:500 11px var(--mono); fill:var(--a-fg); }
-.arch .edge { fill:none; stroke:currentColor; stroke-width:1.4; }
-.arch .edge-dash { fill:none; stroke:currentColor; stroke-width:1.4; stroke-dasharray:5 4; }
-.arch .edge-key { fill:none; stroke:var(--a-accent); stroke-width:1.8; }
-.arch .deny-e { fill:none; stroke:var(--a-deny); stroke-width:1.8; }
-.arch .allow-e { fill:none; stroke:var(--a-allow); stroke-width:1.8; }
-.arch .t-deny { font:600 11px var(--mono); fill:var(--a-deny); }
-.arch .t-allow { font:600 11px var(--mono); fill:var(--a-allow); }
-.arch .life { stroke:var(--a-line); stroke-width:1.2; stroke-dasharray:3 4; }
-.arch .mk { fill:currentColor; } .arch .mk-key { fill:var(--a-accent); }
-.arch .mk-deny { fill:var(--a-deny); } .arch .mk-allow { fill:var(--a-allow); }
-.arch .tbl { overflow-x:auto; background:var(--a-surface); border:1px solid var(--a-line); border-radius:12px; }
-.arch table { border-collapse:collapse; width:100%; font-size:14px; }
-.arch th, .arch td { text-align:left; padding:9px 14px; border-bottom:1px solid var(--a-line); vertical-align:top; }
-.arch th { font:600 11px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--a-muted); }
-.arch tr:last-child td { border-bottom:0; }
-.arch td:first-child { white-space:nowrap; }
-.arch .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; }
-.arch .grid2 > * { min-width:0; }
-.arch .svc { background:var(--a-surface); border:1px solid var(--a-line); border-radius:12px; padding:14px 16px; }
-.arch .svc h3 { font:600 14px var(--display); margin:0 0 6px; }
-.arch .svc ul { margin:0; padding-left:18px; color:var(--a-muted); font-size:14px; }
-</style>
+{% include "_arch_style.html" %}
 <div class="arch">
 <header>
 <span class="eyebrow">CSCI E-90 · Final project · As built, December 2026</span>

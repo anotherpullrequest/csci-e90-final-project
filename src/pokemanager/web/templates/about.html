@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}About · PokeManager{% endblock %}
+{% block content %}
+{% include "_arch_style.html" %}
+<div class="arch">
+<header>
+  <span class="eyebrow">CSCI E-90 final project</span>
+  <h1>About this project</h1>
+  <p class="lede">PokeManager is a demo website, not a real store. It exists to show AWS AI services working together in a
+    real app, with an AI assistant whose every action is checked by policy before it happens.</p>
+</header>
+
+<section>
+  <h2>The project</h2>
+  <p class="prose">Companies want AI agents that answer customers and take actions such as purchases, returns and
+    refunds. An agent with tools can be talked into things it shouldn't do: a prompt injection hidden in a listing
+    can steer it, and it can approve refunds outside policy. Usually nobody can see what it did or why.</p>
+  <p class="prose">The goal is to show an agent that is <strong>useful and governed</strong>. Every tool call is
+    authorized by policy, every decision is recorded, and an administrator can watch them live and step in. The
+    Pokémon setting makes the demo concrete: collectors manage their cards, value them, buy and sell, and return
+    orders, and the rules (a return window, a refund limit, graded cards being final sale, overpriced listings) are
+    easy to follow.</p>
+  <p class="prose">I work in cloud, AI and security, where organizations are rolling out AI agents faster than they
+    can govern them. The patterns here carry over to any product: identity, policy on every tool call, and an audit
+    trail of who did what through an agent.</p>
+</section>
+
+<section>
+  <h2>From proposal to PokeManager</h2>
+  <p class="prose">The proposal was a customer-support agent for a card store. Along the way it became a collection
+    manager, which made room for more of AWS:</p>
+  <div class="grid2">
+    <div class="svc"><h3>Kept from the proposal</h3><ul>
+      <li>AgentCore Runtime, Gateway and Cedar policy on every tool call</li>
+      <li>Cognito sign-in with collector and admin roles</li>
+      <li>Return rules, including graded cards as final sale</li>
+      <li>A live view of every decision for the admin</li>
+      <li>Daily price refresh and price history</li></ul></div>
+    <div class="svc"><h3>Added or changed</h3><ul>
+      <li>Claude vision identifies and pre-grades card photos</li>
+      <li>A collection with value charts, and a marketplace between collectors</li>
+      <li>Confirmations for large purchases and admin approval of return exceptions</li>
+      <li>Policy decisions are recorded in DynamoDB rather than streamed from logs</li>
+      <li>Guardrails screening was left out: Cedar holds even when the model is steered</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>Architecture</h2>
+  <p class="prose">A FastAPI web app on ECS Fargate behind CloudFront, an assistant on AgentCore Runtime, and store
+    tools behind AgentCore Gateway, where interceptors and Cedar decide each call. Card photos go through a Step
+    Functions pipeline that asks Claude on Bedrock what the card is. The <a href="/architecture">Architecture tab</a>
+    has the diagrams, the policy rules and the full list of services.</p>
+</section>
+
+<section>
+  <h2>References</h2>
+  <div class="grid2">
+    <div class="svc"><h3>Design inspiration</h3><ul>
+      <li><a href="https://www.tcgcollector.com/" rel="noopener">tcgcollector.com</a>: collection tracking</li>
+      <li><a href="https://www.pkmn.gg/series" rel="noopener">pkmn.gg</a>: browsing by series and set</li></ul></div>
+    <div class="svc"><h3>Data sources</h3><ul>
+      <li><a href="https://tcgdex.dev/" rel="noopener">TCGdex</a>: card catalog, images and prices</li>
+      <li>Google News and PokemonBlog RSS feeds: the front-page news</li>
+      <li><a href="https://www.openstreetmap.org/" rel="noopener">OpenStreetMap</a> via Overpass: nearby card shops</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>How Claude was used</h2>
+  <div class="grid2">
+    <div class="svc"><h3>Building the site</h3><ul>
+      <li>Written with Claude Code, with me as product owner and reviewer</li>
+      <li>Each feature went design doc, then plan, then test-first code, then review</li>
+      <li>Infrastructure in AWS CDK (Python), deployed from the same sessions</li></ul></div>
+    <div class="svc"><h3>Inside the site</h3><ul>
+      <li>Claude on Amazon Bedrock reads card photos and suggests a grade</li>
+      <li>Claude powers the collection assistant on AgentCore Runtime</li>
+      <li>The assistant never gets the final say: the Gateway and Cedar do</li></ul></div>
+  </div>
+</section>
+</div>
+{% endblock %}

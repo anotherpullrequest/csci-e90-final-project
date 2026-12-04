@@ -21,6 +21,7 @@ def money(cents: int | None) -> str:
 def create_app(settings: Settings, deps) -> FastAPI:
     from pokemanager.web import (
         auth,
+        routes_about,
         routes_actions,
         routes_admin,
         routes_admin_actions,
@@ -56,6 +57,7 @@ def create_app(settings: Settings, deps) -> FastAPI:
     app.include_router(routes_admin_actions.router)
     app.include_router(routes_home.router)
     app.include_router(routes_architecture.router)
+    app.include_router(routes_about.router)
     app.include_router(routes_market.router)
 
     @app.get("/healthz", include_in_schema=False)
