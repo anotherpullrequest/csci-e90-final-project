@@ -2,6 +2,7 @@
 {% block title %}Live · PokeManager{% endblock %}
 {% block content %}
 <style>
+  main:has(.live) { max-width:1440px; }  /* the diagram needs the room; other pages keep 1040px */
   .live { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
   .live .left { flex:1 1 340px; max-width:420px; display:flex; flex-direction:column; gap:14px; }
   .live .right { flex:999 1 560px; min-width:0; display:flex; flex-direction:column; gap:16px; }
@@ -9,7 +10,8 @@
   .live .tab { background:none; border:0; border-bottom:2px solid transparent; padding:10px 14px; font:inherit; color:var(--muted); cursor:pointer; min-height:44px; }
   .live .tab.sel { color:var(--accent); border-bottom-color:var(--accent); }
   .live .diagram { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
-  .live .lane { display:block; width:100%; min-width:900px; height:auto; color:var(--muted); font-family:inherit; }
+  .live .lane { display:block; width:100%; min-width:860px; height:auto; color:var(--muted); font-family:inherit; }
+  .live .lane[hidden] { display:none; }
   .live .zone-ai { fill:color-mix(in srgb, #e0a53a 14%, var(--card)); } .live .zone-agent { fill:color-mix(in srgb, #2bb08a 14%, var(--card)); }
   .live .zl { font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; fill:var(--muted); }
   .live .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; transition:stroke .25s, fill .25s, filter .25s; }

@@ -4,7 +4,7 @@
   {% for r in rows %}
   {% if r.steps %}
   <button type="button" class="hx" data-id="{{ r.id }}" data-lane="{{ r.lane }}" data-outcome="{{ r.outcome }}"
-          data-title="{{ r.kind }} · {{ r.title }} · {{ r.outcome }}" data-did="{{ r.did }}" data-steps="{{ r.steps|tojson }}">
+          data-title="{{ r.kind }} · {{ r.title }} · {{ r.outcome }}" data-did="{{ r.did }}" data-steps='{{ r.steps|tojson }}'>
   {% else %}
   <div class="hx {{ 'running' if r.pill == 'run' else 'muted' }}" data-id="{{ r.id }}" data-lane="{{ r.lane }}" data-outcome="{{ r.outcome }}">
   {% endif %}

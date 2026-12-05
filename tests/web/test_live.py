@@ -1,5 +1,22 @@
+import json
+from html.parser import HTMLParser
+
 from pokemanager.models import User
 from pokemanager.web.auth import current_user, optional_user
+
+
+def _attr(html: str, name: str) -> str:
+    """The first value of attribute `name` as a browser would decode it."""
+    found = []
+
+    class P(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            for k, v in attrs:
+                if k == name and not found:
+                    found.append(v)
+    P().feed(html)
+    return found[0]
+
 
 NODES = ("browser", "cloudfront", "alb", "web", "s3", "eventbridge", "stepfn", "identify", "grade", "ddb", "claude", "kb",
          "g-browser", "g-web", "runtime", "g-claude", "req", "cedar", "tool", "g-ddb", "resp", "decisions")
@@ -30,7 +47,8 @@ def test_history_fragment_empty_and_rows(client, deps):
     t = client.get("/live/history").text
     assert 'data-lane="gateway"' in t and 'data-outcome="DENY"' in t and "data-steps=" in t and "Admin review" in t
     assert t.count("data-steps=") == 1 and 'hx-trigger="every 5s [!document.hidden]"' in t
-    assert "&#34;cedar&#34;: &#34;deny&#34;" in t or '"cedar": "deny"' in t  # steps JSON survives escaping
+    steps = json.loads(_attr(t, "data-steps"))  # the attribute must survive HTML escaping intact
+    assert any(st[1].get("cedar") == "deny" for st in steps)
 
 
 def test_nav_has_live_for_collectors(client):

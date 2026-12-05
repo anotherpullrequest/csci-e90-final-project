@@ -7,10 +7,10 @@
   var tabs = document.querySelectorAll(".live .tab");
   var logEl = document.getElementById("trace-log"), titleEl = document.getElementById("trace-title"),
       didEl = document.getElementById("trace-did");
-  var timers = [], lane = "photo", t0 = 0, lastStatus = null, live = null, pendingConfirm = false, toolSeen = false;
+  var timers = [], t0 = 0, cursor = 0, lastStatus = null, live = null, pendingConfirm = false, toolSeen = false;
   var STAGGER = 300;
 
-  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; cursor = 0; }
   function node(id) { return document.querySelector('.live [data-node="' + id + '"]'); }
   function light(changes) {
     Object.keys(changes).forEach(function (id) { var el = node(id); if (el) el.setAttribute("class", "node " + (changes[id] || "")); });
@@ -26,8 +26,7 @@
     li.appendChild(t); li.appendChild(s); logEl.appendChild(li);
   }
   function setLane(name) {
-    lane = name;
-    Object.keys(lanes).forEach(function (k) { lanes[k].hidden = k !== name; panes[k].hidden = k !== name; });
+    Object.keys(lanes).forEach(function (k) { lanes[k].toggleAttribute("hidden", k !== name); panes[k].toggleAttribute("hidden", k !== name); });
     tabs.forEach(function (b) { var sel = b.dataset.tab === name; b.classList.toggle("sel", sel); b.setAttribute("aria-selected", String(sel)); });
   }
   function select(button) {
@@ -42,10 +41,15 @@
   function run(steps) {
     steps.forEach(function (st) { timers.push(setTimeout(function () { light(st[1]); say(st[0], st[2]); }, st[0])); });
   }
-  // Live: timings are whatever really happened; estimated hops are staggered off the last real one.
-  function now() { return Date.now() - t0; }
-  function at(delay, changes, text) { timers.push(setTimeout(function () { light(changes); say(now(), text); }, delay)); }
-  function here(changes, text) { light(changes); say(now(), text); }
+  // Live: a sequencer. Every hop queues `delta` ms after the previous queued hop (or now), so a real signal that
+  // arrives while estimated hops are still pending lands after them, never before.
+  function q(delta, changes, text) {
+    cursor = Math.max(cursor, Date.now()) + delta;
+    var when = cursor;
+    timers.push(setTimeout(function () { light(changes); say(when - t0, text); }, when - Date.now()));
+  }
+  function here(changes, text) { q(0, changes, text); }
+  function later(fn) { timers.push(setTimeout(fn, Math.max(cursor, Date.now()) + STAGGER - Date.now())); }
   function refreshHistory() { if (window.htmx) htmx.ajax("GET", "/live/history", { target: "#history", swap: "outerHTML" }); }
 
   // ---- Photo lane, live ----
@@ -55,15 +59,15 @@
       live = "photo"; lastStatus = null;
       start("photo", "Live · Add card", "Your photos, travelling through the pipeline right now.");
       here({ browser: "on" }, "Upload clicked · POST /uploads");
-      at(150, { cloudfront: "on" }, ""); at(300, { alb: "on" }, ""); at(450, { web: "on" }, "");
+      q(150, { cloudfront: "on" }, ""); q(150, { alb: "on" }, ""); q(150, { web: "on" }, "");
     } else if (d.step === "presigned") {
       here({ cloudfront: "done", alb: "done", web: "done" }, "FastAPI created the upload row and issued 3 presigned S3 POSTs");
     } else if (d.step === "s3") {
       here({ s3: "on" }, d.name + " → S3, straight from the browser");
     } else if (d.step === "uploaded") {
       here({ browser: "done", s3: "done" }, "all photos in S3");
-      at(STAGGER, { eventbridge: "est" }, "S3 object-created event (est.)");
-      at(2 * STAGGER, { stepfn: "est" }, "Step Functions ProcessCard starts (est.)");
+      q(STAGGER, { eventbridge: "est" }, "S3 object-created event (est.)");
+      q(STAGGER, { stepfn: "est" }, "Step Functions ProcessCard starts (est.)");
     } else if (d.step === "error") {
       here({ browser: "deny" }, "upload failed · " + (d.message || ""));
     }
@@ -76,17 +80,17 @@
     else if (status === "grading") here({ eventbridge: "done", stepfn: "done", identify: "done", grade: "on", kb: "on", claude: "on" }, "status = grading · Knowledge Base standards + Claude vision on front and back");
     else if (status === "ready") {
       here({ identify: "done", grade: "done", kb: "done", claude: "done", ddb: "on" }, "status = ready");
-      at(STAGGER, { web: "on" }, "status poll returned ready"); at(2 * STAGGER, { web: "done", browser: "on" }, "Browser shows the match");
-      timers.push(setTimeout(refreshHistory, 3 * STAGGER));
+      q(STAGGER, { web: "on" }, "status poll returned ready"); q(STAGGER, { web: "done", browser: "on" }, "Browser shows the match");
+      later(refreshHistory);
     } else if (status === "failed") {
       here({ identify: "done", grade: "done", claude: "done", ddb: "deny" }, "status = failed · no catalog match");
-      at(STAGGER, { web: "on", browser: "on" }, "Browser offers a catalog search");
-      timers.push(setTimeout(refreshHistory, 2 * STAGGER));
+      q(STAGGER, { web: "on", browser: "on" }, "Browser offers a catalog search");
+      later(refreshHistory);
     } else if (status === "confirmed") {
       here({ browser: "on", web: "on" }, "Confirm clicked");
-      at(STAGGER, { ddb: "on" }, "status = confirmed · inventory row written");
-      at(2 * STAGGER, { web: "done", browser: "on" }, "Added to the collection");
-      timers.push(setTimeout(refreshHistory, 3 * STAGGER));
+      q(STAGGER, { ddb: "on" }, "status = confirmed · inventory row written");
+      q(STAGGER, { web: "done", browser: "on" }, "Added to the collection");
+      later(refreshHistory);
     }
   }
 
@@ -97,35 +101,34 @@
       live = "chat"; toolSeen = false;
       start("chat", "Live · Assistant", "Your message, the assistant's tool calls and every Cedar decision, as they happen.");
       here({ "g-browser": "on" }, "message sent");
-      at(250, { "g-web": "on" }, ""); at(500, { runtime: "on" }, "AgentCore Runtime · Strands assistant");
+      q(250, { "g-web": "on" }, ""); q(250, { runtime: "on" }, "AgentCore Runtime · Strands assistant");
     } else if (step === "first-text" && live === "chat" && !toolSeen) {
       here({ "g-claude": "on" }, "Claude is reasoning");
     } else if (step === "done" && live === "chat") {
-      here({ runtime: "done", "g-web": "done", "g-browser": "on", "g-claude": "done" }, "turn finished");
-      timers.push(setTimeout(refreshHistory, STAGGER));
+      q(STAGGER, { runtime: "done", "g-web": "done", "g-browser": "on", "g-claude": "done" }, "turn finished");
+      later(refreshHistory);
     } else if (step === "error" && live === "chat") {
       here({ runtime: "deny" }, "the assistant is unavailable");
     }
   });
   function outcome(status, label) {
     if (status === "allow") {
-      at(3 * STAGGER, { cedar: "allow" }, "ALLOW · " + label);
-      at(4 * STAGGER, { tool: "on" }, "tool runs"); at(5 * STAGGER, { "g-ddb": "on" }, "DynamoDB written");
-      at(6 * STAGGER, { tool: "done", "g-ddb": "done", resp: "on" }, "Response interceptor records the decision");
-      at(7 * STAGGER, { decisions: "allow", resp: "done", runtime: "on" }, "decisions table ← allow row");
+      q(STAGGER, { cedar: "allow" }, "ALLOW · " + label);
+      q(STAGGER, { tool: "on" }, "tool runs"); q(STAGGER, { "g-ddb": "on" }, "DynamoDB written");
+      q(STAGGER, { tool: "done", "g-ddb": "done", resp: "on" }, "Response interceptor records the decision");
+      q(STAGGER, { decisions: "allow", resp: "done", runtime: "on" }, "decisions table ← allow row");
     } else {
-      at(3 * STAGGER, { cedar: "deny" }, (status === "error" ? "the tool call didn't work" : "DENY · " + label));
-      at(4 * STAGGER, { resp: "on" }, "Response interceptor records the decision");
-      at(5 * STAGGER, { decisions: "deny", resp: "done", runtime: "on" }, "decisions table ← deny row (the admin feed sees it)");
+      q(STAGGER, { cedar: "deny" }, (status === "error" ? "the tool call didn't work" : "DENY · " + label));
+      q(STAGGER, { resp: "on" }, "Response interceptor records the decision");
+      q(STAGGER, { decisions: "deny", resp: "done", runtime: "on" }, "decisions table ← deny row (the admin feed sees it)");
     }
   }
   document.addEventListener("pm:tool", function (e) {
     if (live !== "chat") return;
     var d = e.detail || {}; toolSeen = true;
-    clearTimers();
     here({ "g-claude": "done", runtime: "on", req: "est" }, "tool call " + (d.tool || "") + " · Request interceptor loads the trusted facts (est.)");
-    at(STAGGER, { "g-ddb": "est" }, "price · owner · budget · confirmation from DynamoDB (est.)");
-    at(2 * STAGGER, { req: "done", "g-ddb": "done" }, "");
+    q(STAGGER, { "g-ddb": "est" }, "price · owner · budget · confirmation from DynamoDB (est.)");
+    q(STAGGER, { req: "done", "g-ddb": "done" }, "");
     outcome(d.status, d.rule ? String(d.rule).replace(/_/g, "-") : (d.tool || ""));
   });
   // The Confirm button is a web-app call to the same Gateway tool with the user's own token, not a chat turn.
@@ -135,9 +138,9 @@
     pendingConfirm = true; live = "chat";
     start("chat", "Live · Confirm", "You confirmed. The web app calls the same tool with your token; the facts are re-read and Cedar decides again.");
     here({ "g-browser": "on" }, "Confirm clicked");
-    at(STAGGER, { "g-web": "on" }, "web app calls the Gateway with YOUR token (not the agent's)");
-    at(2 * STAGGER, { req: "on" }, "interceptor marks the confirmation used (single use, 10 min) and re-reads the facts");
-    at(3 * STAGGER, { "g-ddb": "on" }, "");
+    q(STAGGER, { "g-web": "on" }, "web app calls the Gateway with YOUR token (not the agent's)");
+    q(STAGGER, { req: "on" }, "interceptor marks the confirmation used (single use, 10 min) and re-reads the facts");
+    q(STAGGER, { "g-ddb": "on" }, "");
   });
   document.body.addEventListener("htmx:afterSwap", function () {
     var p = document.querySelector("#status [data-upload-status]");
@@ -146,10 +149,10 @@
       pendingConfirm = false;
       var tools = document.querySelectorAll("#chat-log .tool"), last = tools[tools.length - 1];
       var ok = last && last.classList.contains("ok");
-      clearTimers(); here({ "g-web": "on", req: "done", "g-ddb": "done" }, "");
+      here({ req: "done", "g-ddb": "done" }, "");
       outcome(ok ? "allow" : (last && last.classList.contains("err") ? "error" : "deny"), ok ? "confirmed" : "still denied");
-      at(8 * STAGGER, { runtime: "done", "g-web": "done", "g-browser": "on" }, ok ? "done" : "");
-      timers.push(setTimeout(refreshHistory, 9 * STAGGER));
+      q(STAGGER, { runtime: "done", "g-web": "done", "g-browser": "on" }, ok ? "done" : "");
+      later(refreshHistory);
     }
   });
 
