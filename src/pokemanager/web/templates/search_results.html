@@ -1,8 +1,9 @@
 {% if cards %}
 <div class="row" style="margin-top:8px">
   {% for c in cards %}
-  <form method="post" action="/uploads/{{ upload_id }}/confirm">
+  <form {% if next == "live" %}hx-post="/uploads/{{ upload_id }}/confirm" hx-target="#status" hx-swap="innerHTML"{% else %}method="post" action="/uploads/{{ upload_id }}/confirm"{% endif %}>
     <input type="hidden" name="card_id" value="{{ c.card_id }}">
+    {% if next == "live" %}<input type="hidden" name="next" value="live">{% endif %}
     <button class="btn secondary" type="submit">{{ c.name }} · {{ c.set_name }} #{{ c.local_id }}</button>
   </form>
   {% endfor %}

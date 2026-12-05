@@ -97,3 +97,38 @@ def test_failed_upload_offers_catalog_search(client, deps):
     deps.repos.uploads.create("ash", "f2")
     deps.repos.uploads.set_status("ash", "f2", "failed", error="VisionError: x")
     assert 'hx-get="/catalog/search"' in client.get("/uploads/f2/status").text
+
+
+def test_status_carries_data_attribute_and_next(client, deps, ready_upload):
+    t = client.get(f"/uploads/{ready_upload}/status?next=live").text
+    assert 'data-upload-status="ready"' in t
+    assert f'hx-post="/uploads/{ready_upload}/confirm"' in t and 'hx-target="#status"' in t
+    assert '<input type="hidden" name="next" value="live">' in t
+    plain = client.get(f"/uploads/{ready_upload}/status").text
+    assert 'data-upload-status="ready"' in plain and "hx-post" not in plain and 'name="next"' not in plain
+
+
+def test_status_processing_keeps_next_on_poll_and_failed_links_back_to_live(client, deps):
+    deps.repos.uploads.create("ash", "p2")
+    assert 'hx-get="/uploads/p2/status?next=live"' in client.get("/uploads/p2/status?next=live").text
+    deps.repos.uploads.set_status("ash", "p2", "failed", error="x")
+    t = client.get("/uploads/p2/status?next=live").text
+    assert 'href="/live"' in t and '"next": "live"' in t
+
+
+def test_catalog_search_results_keep_next(client):
+    t = client.get("/catalog/search?q=Pika&upload_id=u9&next=live").text
+    assert 'hx-post="/uploads/u9/confirm"' in t and '<input type="hidden" name="next" value="live">' in t
+    assert "hx-post" not in client.get("/catalog/search?q=Pika&upload_id=u9").text
+
+
+def test_confirm_with_next_live_stays_in_place(client, deps, ready_upload):
+    r = client.post(f"/uploads/{ready_upload}/confirm", data={"card_id": "sv03.5-199", "next": "live"},
+                    follow_redirects=False)
+    assert r.status_code == 200 and 'data-upload-status="confirmed"' in r.text and f"/cards/{ready_upload}" in r.text
+    assert deps.repos.uploads.get("ash", ready_upload).status == "confirmed"
+
+
+def test_add_page_includes_shared_form_and_live_link(client):
+    t = client.get("/add").text
+    assert 'id="upload-form"' in t and 'href="/live"' in t and "pm:upload" in t
