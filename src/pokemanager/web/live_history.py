@@ -119,7 +119,11 @@ def describe_decision(row: dict) -> str:
 
 
 def _upload_row(u: Upload, repos) -> dict:
-    card = repos.catalog.get(u.best_card_id) if u.best_card_id else None
+    card_id = u.best_card_id
+    if u.status == "confirmed":  # Confirm may have picked an alternative or a hand-searched card
+        item = repos.inventory.get(u.user_sub, u.upload_id)
+        card_id = item.card_id if item else card_id
+    card = repos.catalog.get(card_id) if card_id else None
     graded = repos.grading.get(u.user_sub, u.upload_id) if u.status in ("ready", "confirmed") else None
     in_flight = u.status in IN_FLIGHT
     return {"id": u.upload_id, "lane": "photo", "kind": "Upload",

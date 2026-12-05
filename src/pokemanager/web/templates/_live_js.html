@@ -142,18 +142,19 @@
     q(STAGGER, { req: "on" }, "interceptor marks the confirmation used (single use, 10 min) and re-reads the facts");
     q(STAGGER, { "g-ddb": "on" }, "");
   });
-  document.body.addEventListener("htmx:afterSwap", function () {
+  document.body.addEventListener("htmx:afterSwap", function (e) {
     var p = document.querySelector("#status [data-upload-status]");
     if (p) onStatus(p.dataset.uploadStatus);
-    if (pendingConfirm) {
-      pendingConfirm = false;
-      var tools = document.querySelectorAll("#chat-log .tool"), last = tools[tools.length - 1];
-      var ok = last && last.classList.contains("ok");
-      here({ req: "done", "g-ddb": "done" }, "");
-      outcome(ok ? "allow" : (last && last.classList.contains("err") ? "error" : "deny"), ok ? "confirmed" : "still denied");
-      q(STAGGER, { runtime: "done", "g-web": "done", "g-browser": "on" }, ok ? "done" : "");
-      later(refreshHistory);
-    }
+    // Only the confirmation's own response ends the confirm trace: the history and status polls also swap.
+    var path = e.detail && e.detail.requestConfig && e.detail.requestConfig.path || "";
+    if (!pendingConfirm || path.indexOf("/confirmations/") !== 0) return;
+    pendingConfirm = false;
+    var body = (e.detail.xhr && e.detail.xhr.responseText) || "";
+    var ok = /class="tool ok"/.test(body), err = /class="tool err"/.test(body);
+    here({ req: "done", "g-ddb": "done" }, "");
+    outcome(ok ? "allow" : (err ? "error" : "deny"), ok ? "confirmed" : "still denied");
+    q(STAGGER, { runtime: "done", "g-web": "done", "g-browser": "on" }, ok ? "done" : "");
+    later(refreshHistory);
   });
 
   // ---- Tabs and history ----

@@ -87,3 +87,19 @@ def test_replay_steps_shapes():
     assert all(a[0] <= b[0] for a, b in pairwise(photo))
     assert all(len(st) == 3 and isinstance(st[2], str) for st in photo)
     assert replay_steps("gateway", "deny") is not replay_steps("gateway", "deny")
+
+
+def test_confirmed_upload_names_the_card_the_user_picked(repos):
+    """After a failed or wrong match, Confirm writes the hand-picked card to the inventory; history must show that card."""
+    from pokemanager.models import InventoryItem
+    repos.catalog.put_many([CatalogCard("guess", "Charizard", "base1", "Base Set", "4", 102, None),
+                            CatalogCard("picked", "Blastoise", "base1", "Base Set", "2", 102, None)])
+    repos.uploads.create("ash", "u1")
+    _set(repos, "u1", status="confirmed", best_card_id="guess")
+    repos.inventory.add(InventoryItem("ash", "u1", "picked", None, None, "2026-12-05T00:00:00Z"))
+    repos.uploads.create("ash", "u2")  # failed match, then picked by hand: no best_card_id at all
+    _set(repos, "u2", status="confirmed")
+    repos.inventory.add(InventoryItem("ash", "u2", "picked", None, None, "2026-12-05T00:00:00Z"))
+    rows = {r["id"]: r for r in history_rows(repos, "ash")}
+    assert rows["u1"]["title"] == "Blastoise · Base Set 2/102" and rows["u1"]["did"] == "Added to the collection as Blastoise"
+    assert rows["u2"]["title"] == "Blastoise · Base Set 2/102" and rows["u2"]["did"] == "Added to the collection as Blastoise"

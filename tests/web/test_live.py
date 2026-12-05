@@ -64,3 +64,11 @@ def test_live_page_has_controller_hooks(client):
     for needle in ("pm:upload", "pm:tool", "pm:chat", "data-upload-status", "htmx:afterSwap", "window.pmLive",
                    "/confirmations/"):
         assert needle in t, needle
+
+
+def test_confirm_outcome_is_read_from_the_confirmation_response_only(client):
+    """A history or status poll swapping mid-confirm must not end the confirm trace (reviewer finding)."""
+    t = client.get("/live").text
+    js = t[t.index("pendingConfirm"):]
+    assert "requestConfig" in js and 'indexOf("/confirmations/")' in js
+    assert 'querySelectorAll("#chat-log .tool")' not in js  # outcome comes from the swapped element, not the last tool line

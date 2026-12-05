@@ -172,7 +172,7 @@ column's form or chat.
 
 ### Nav and links
 
-- Nav gains **Live** between News and Architecture for collectors; after Usage for admins.
+- Nav gains **Live** between News and Architecture for collectors only; admins get no Live link (the page redirects them to /admin).
 - `/add` gets a muted link "Watch it travel on the Live tab →" under the form.
 
 ## Decided details
