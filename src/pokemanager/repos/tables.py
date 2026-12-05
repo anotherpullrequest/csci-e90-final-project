@@ -1,4 +1,6 @@
 """DynamoDB repositories. Every per-user table is keyed by user_sub so lookups can't cross users."""
+from __future__ import annotations
+
 import secrets
 import time
 from dataclasses import asdict
@@ -224,6 +226,12 @@ class PriceHistoryRepo(_Repo):
         self.table.put_item(Item=to_ddb(item))
 
 
+def _to_upload(d: dict) -> Upload:
+    ident = IdentifyResult(**d["identify"]) if d.get("identify") else None
+    return Upload(d["user_sub"], d["upload_id"], d["status"], ident, d.get("best_card_id"),
+                  list(d.get("alternative_ids", [])), d.get("error"), d.get("created_at"))
+
+
 class UploadsRepo(_Repo):
     def create(self, user_sub: str, upload_id: str) -> Upload:
         now = int(time.time())
@@ -234,12 +242,12 @@ class UploadsRepo(_Repo):
 
     def get(self, user_sub: str, upload_id: str) -> Upload | None:
         item = self.table.get_item(Key={"user_sub": user_sub, "upload_id": upload_id}).get("Item")
-        if not item:
-            return None
-        d = from_ddb(item)
-        ident = IdentifyResult(**d["identify"]) if d.get("identify") else None
-        return Upload(d["user_sub"], d["upload_id"], d["status"], ident, d.get("best_card_id"),
-                      list(d.get("alternative_ids", [])), d.get("error"), d.get("created_at"))
+        return _to_upload(from_ddb(item)) if item else None
+
+    def list(self, user_sub: str) -> list[Upload]:
+        """Every upload of one user, newest first (for the Live tab's history)."""
+        rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
+        return sorted((_to_upload(from_ddb(r)) for r in rows), key=lambda u: u.created_at or 0, reverse=True)
 
     def set_status(self, user_sub: str, upload_id: str, status: str, error: str | None = None,
                    unless: tuple[str, ...] = ()) -> bool:
