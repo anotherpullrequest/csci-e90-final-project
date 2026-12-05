@@ -39,3 +39,10 @@ def test_nav_has_live_for_collectors(client):
 
 def test_nav_has_no_live_when_signed_out(client_no_auth):
     assert 'href="/live"' not in client_no_auth.get("/architecture").text
+
+
+def test_live_page_has_controller_hooks(client):
+    t = client.get("/live").text
+    for needle in ("pm:upload", "pm:tool", "pm:chat", "data-upload-status", "htmx:afterSwap", "window.pmLive",
+                   "/confirmations/"):
+        assert needle in t, needle
