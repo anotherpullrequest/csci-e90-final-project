@@ -137,6 +137,8 @@ async def stream(turn: str, request: Request, user: User = Depends(current_user)
                 if kind == "text":
                     yield _sse("text", json.dumps(e.get("text", "")))
                 elif kind == "tool":
+                    # As data first (the Live tab lights the Gateway lane from it), then as the chat fragment.
+                    yield _sse("tool", json.dumps({k: e.get(k) for k in ("tool", "status", "rule", "confirm")}))
                     yield _sse("html", tool_html(e))
                 elif kind == "done":
                     break

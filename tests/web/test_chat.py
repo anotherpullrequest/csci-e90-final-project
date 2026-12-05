@@ -140,3 +140,17 @@ def test_panel_has_close_button(chat, seeded):
     html = chat.get("/").text
     assert 'id="chat-close"' in html and 'aria-label="Close assistant"' in html
     assert "has-chat" in html
+
+
+def test_stream_emits_tool_event_as_json(chat):
+    chat.use(FakeRuntime([{"type": "tool", "tool": "buy_listing", "status": "deny", "rule": "over_budget",
+                           "confirm": None}]))
+    _, turn = start(chat)
+    body = chat.get(f"/chat/stream/{turn}").text
+    assert 'event: tool\ndata: {"tool": "buy_listing", "status": "deny", "rule": "over_budget", "confirm": null}' in body
+    assert body.index("event: tool") < body.index("event: html")
+
+
+def test_home_page_chat_panel_dispatches_live_events(client, seeded):
+    t = client.get("/").text
+    assert "pm:tool" in t and "pm:chat" in t and 'id="chat-toggle"' in t

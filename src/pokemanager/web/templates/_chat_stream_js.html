@@ -1,0 +1,26 @@
+  // Shared by the floating chat panel and the Live tab's inline chat. `log` is the #chat-log element.
+  // Dispatches `pm:chat` (steps: sent, first-text, done, error) and `pm:tool` (the tool event as data) on
+  // `document`, so the Live tab can light the Gateway lane as a turn progresses.
+  function emitChat(step, detail) { document.dispatchEvent(new CustomEvent("pm:chat", { detail: Object.assign({ step: step }, detail || {}) })); }
+  function stream(el) {
+    var url = el.getAttribute("data-stream"); el.removeAttribute("data-stream");
+    var text = document.createElement("div"); text.className = "bot-text"; var started = false;
+    var es = new EventSource(url);
+    function clearSpin() { if (!started) { el.innerHTML = ""; el.appendChild(text); started = true; emitChat("first-text"); } }
+    es.addEventListener("text", function (ev) { clearSpin(); text.textContent += JSON.parse(ev.data);
+      log.scrollTop = log.scrollHeight; });
+    es.addEventListener("tool", function (ev) {
+      var detail = {}; try { detail = JSON.parse(ev.data); } catch (e) {}
+      document.dispatchEvent(new CustomEvent("pm:tool", { detail: detail }));
+    });
+    es.addEventListener("html", function (ev) { clearSpin(); var d = document.createElement("div");
+      d.innerHTML = ev.data; el.appendChild(d); if (window.htmx) htmx.process(d); text = document.createElement("div");
+      text.className = "bot-text"; el.appendChild(text); log.scrollTop = log.scrollHeight; });
+    es.addEventListener("done", function () { clearSpin(); es.close(); emitChat("done"); });
+    es.onerror = function () { es.close(); emitChat("error"); if (!started) { el.textContent = "The assistant is unavailable right now"; } };
+  }
+  var chatForm = document.getElementById("chat-form");
+  if (chatForm) chatForm.addEventListener("htmx:beforeRequest", function () { emitChat("sent"); });
+  document.body.addEventListener("htmx:afterSwap", function () {
+    log.querySelectorAll("[data-stream]").forEach(stream);
+  });

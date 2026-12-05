@@ -1,0 +1,17 @@
+{# The chat log and form without the floating panel, for the Live tab. Same ids and routes as _chat.html. #}
+<div class="chat-inline" aria-label="Assistant">
+  <div class="chat-head"><strong>Assistant</strong>
+    <span class="chat-head-actions"><button type="button" class="linkish" hx-post="/chat/new" hx-target="#chat-log" hx-swap="innerHTML">New chat</button></span></div>
+  <div id="chat-log" class="chat-log" aria-live="polite"><p class="muted">Try “buy listing …”, “grade my …” or “return order …” and watch the Gateway decide.</p></div>
+  <form id="chat-form" class="chat-form" hx-post="/chat" hx-target="#chat-log" hx-swap="beforeend"
+        hx-on::after-request="this.reset()">
+    <input name="message" maxlength="2000" autocomplete="off" placeholder="Message the assistant" required>
+    <button class="btn" type="submit">Send</button>
+  </form>
+</div>
+<script>
+(function () {
+  var log = document.getElementById("chat-log");
+{% include "_chat_stream_js.html" %}
+})();
+</script>
