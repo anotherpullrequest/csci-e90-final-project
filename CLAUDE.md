@@ -15,6 +15,7 @@ PokeManager, the CSCI E-90 final project: a Pokémon card collection manager. It
     rows);
   - all-users Orders, and Usage;
   - a public `/architecture` tab.
+- Live tab (`/live`, spec `docs/superpowers/specs/2026-12-05-live-trace-design.md`): Add card / Assistant on the left; on the right the matching lane diagram (`_live_lanes.html`) lights from the upload script's `pm:upload` events, the status poll's `data-upload-status`, and the chat stream's `pm:tool`/`pm:chat` events (`_live_js.html`); per-user replayable history from uploads + decisions (`web/live_history.py`). Collectors only; `/add` and the chat panel are unchanged when `next` is absent.
 
 Layout:
 - `src/pokemanager/`: domain logic, repos, pipeline and the FastAPI web app.
