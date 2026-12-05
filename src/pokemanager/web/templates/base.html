@@ -135,7 +135,7 @@
   <a class="brand" href="/">PokeManager</a>
   {% if user and user.role == "admin" %}<a href="/admin">Activity</a><a href="/admin/approvals">Approvals{% set n = pending_count() %}{% if n %} <span class="count">{{ n }}</span>{% endif %}</a><a href="/admin/orders">Orders</a><a href="/admin/usage">Usage</a><a href="/architecture">Architecture</a><a href="/about">About</a>
   <span class="who">{{ user.email }} · admin</span><a href="/logout">Sign out</a>
-  {% elif user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/marketplace">Marketplace</a><a href="/orders">Orders</a><a href="/news">News</a><a href="/architecture">Architecture</a><a href="/about">About</a>
+  {% elif user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/marketplace">Marketplace</a><a href="/orders">Orders</a><a href="/news">News</a><a href="/live">Live</a><a href="/architecture">Architecture</a><a href="/about">About</a>
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
   {% else %}<a href="/architecture">Architecture</a><a href="/about">About</a><details class="signin" id="signin">
     <summary class="btn">Sign in</summary>
@@ -175,6 +175,6 @@
 })();
 </script>
 <main>{% block content %}{% endblock %}</main>
-{% if user and user.role != "admin" %}{% include "_chat.html" %}{% endif %}
+{% if user and user.role != "admin" and not hide_chat %}{% include "_chat.html" %}{% endif %}
 </body>
 </html>

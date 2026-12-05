@@ -1,0 +1,16 @@
+<div id="history" class="panel history" hx-get="/live/history" hx-trigger="every 5s [!document.hidden]" hx-swap="outerHTML">
+  <h3>Transaction history</h3>
+  {% if not rows %}<p class="muted">Nothing yet. Upload a card or send the assistant a message.</p>{% endif %}
+  {% for r in rows %}
+  {% if r.steps %}
+  <button type="button" class="hx" data-id="{{ r.id }}" data-lane="{{ r.lane }}" data-outcome="{{ r.outcome }}"
+          data-title="{{ r.kind }} · {{ r.title }} · {{ r.outcome }}" data-did="{{ r.did }}" data-steps="{{ r.steps|tojson }}">
+  {% else %}
+  <div class="hx {{ 'running' if r.pill == 'run' else 'muted' }}" data-id="{{ r.id }}" data-lane="{{ r.lane }}" data-outcome="{{ r.outcome }}">
+  {% endif %}
+    <span class="when">{{ r.at|datetime if r.at else "" }}</span>
+    <span class="what"><strong>{{ r.kind }} · {{ r.title }}</strong><span class="muted">{{ r.did }}</span></span>
+    <span class="pill {{ r.pill }}">{% if r.pill == "run" %}<span class="spinner"></span>{% endif %}{{ r.outcome }}</span>
+  {% if r.steps %}</button>{% else %}</div>{% endif %}
+  {% endfor %}
+</div>

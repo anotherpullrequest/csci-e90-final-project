@@ -1,0 +1,41 @@
+from pokemanager.models import User
+from pokemanager.web.auth import current_user, optional_user
+
+NODES = ("browser", "cloudfront", "alb", "web", "s3", "eventbridge", "stepfn", "identify", "grade", "ddb", "claude", "kb",
+         "g-browser", "g-web", "runtime", "g-claude", "req", "cedar", "tool", "g-ddb", "resp", "decisions")
+
+
+def test_live_page_for_collector(client):
+    t = client.get("/live").text
+    assert 'id="lane-photo"' in t and 'id="lane-gateway"' in t and 'id="upload-form"' in t and 'id="chat-form"' in t
+    assert 'data-next="live"' in t and 'id="chat-toggle"' not in t
+    for node in NODES:
+        assert f'data-node="{node}"' in t, node
+
+
+def test_live_redirects_admin(app, client):
+    admin = User("adm", "adm@example.com", "admin")
+    app.dependency_overrides[current_user] = lambda: admin
+    app.dependency_overrides[optional_user] = lambda: admin
+    r = client.get("/live", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin"
+
+
+def test_history_fragment_empty_and_rows(client, deps):
+    assert "Nothing yet" in client.get("/live/history").text
+    deps.repos.decisions.record({"user_sub": "ash", "ts": 1, "tool": "buy_listing", "decision": "deny",
+                                 "rule_id": "over_budget", "trusted_facts": {"listing_id": "L-1", "price_cents": 100}})
+    deps.repos.decisions.record({"user_sub": "ash", "ts": 2, "tool": "admin_override", "decision": "approved",
+                                 "source": "admin"})
+    t = client.get("/live/history").text
+    assert 'data-lane="gateway"' in t and 'data-outcome="DENY"' in t and "data-steps=" in t and "Admin review" in t
+    assert t.count("data-steps=") == 1 and 'hx-trigger="every 5s [!document.hidden]"' in t
+    assert "&#34;cedar&#34;: &#34;deny&#34;" in t or '"cedar": "deny"' in t  # steps JSON survives escaping
+
+
+def test_nav_has_live_for_collectors(client):
+    assert 'href="/live"' in client.get("/architecture").text
+
+
+def test_nav_has_no_live_when_signed_out(client_no_auth):
+    assert 'href="/live"' not in client_no_auth.get("/architecture").text

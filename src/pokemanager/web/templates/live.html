@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Live · PokeManager{% endblock %}
+{% block content %}
+<style>
+  .live { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  .live .left { flex:1 1 340px; max-width:420px; display:flex; flex-direction:column; gap:14px; }
+  .live .right { flex:999 1 560px; min-width:0; display:flex; flex-direction:column; gap:16px; }
+  .live .tabs { display:flex; border-bottom:1px solid var(--line); margin:0 -16px 12px; padding:0 8px; }
+  .live .tab { background:none; border:0; border-bottom:2px solid transparent; padding:10px 14px; font:inherit; color:var(--muted); cursor:pointer; min-height:44px; }
+  .live .tab.sel { color:var(--accent); border-bottom-color:var(--accent); }
+  .live .diagram { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .live .lane { display:block; width:100%; min-width:900px; height:auto; color:var(--muted); font-family:inherit; }
+  .live .zone-ai { fill:color-mix(in srgb, #e0a53a 14%, var(--card)); } .live .zone-agent { fill:color-mix(in srgb, #2bb08a 14%, var(--card)); }
+  .live .zl { font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; fill:var(--muted); }
+  .live .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; transition:stroke .25s, fill .25s, filter .25s; }
+  .live .bt { font:600 12px system-ui, sans-serif; fill:var(--ink); } .live .bs { font:10.5px system-ui, sans-serif; fill:var(--muted); }
+  .live .lbl { font:11px system-ui, sans-serif; fill:var(--muted); }
+  .live .edge { fill:none; stroke:currentColor; stroke-width:1.4; } .live .edge-dash { fill:none; stroke:currentColor; stroke-width:1.4; stroke-dasharray:5 4; }
+  .live .mk { fill:currentColor; }
+  .live .node.on .box, .live .node.est .box { stroke:var(--accent); stroke-width:2.2; fill:color-mix(in srgb, var(--accent) 22%, var(--card)); filter:drop-shadow(0 0 7px var(--accent)); }
+  .live .node.done .box { stroke:var(--accent); fill:color-mix(in srgb, var(--accent) 10%, var(--card)); }
+  .live .node.allow .box { stroke:var(--good); stroke-width:2.2; fill:color-mix(in srgb, var(--good) 22%, var(--card)); filter:drop-shadow(0 0 7px var(--good)); }
+  .live .node.deny .box { stroke:var(--bad); stroke-width:2.2; fill:color-mix(in srgb, var(--bad) 22%, var(--card)); filter:drop-shadow(0 0 7px var(--bad)); }
+  .live .est-tag { display:none; } .live .node.est .est-tag { display:block; }
+  .live .est-tag rect { fill:var(--accent); } .live .est-tag text { font:600 9.5px ui-monospace, Menlo, monospace; fill:var(--on-accent); }
+  .live .history { display:flex; flex-direction:column; gap:8px; }
+  .live .history h3, .live .trace h3 { margin:0 0 4px; font-size:14px; }
+  .live .hx { display:flex; gap:12px; align-items:center; width:100%; text-align:left; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+  .live button.hx:hover, .live button.hx.sel { border-color:var(--accent); }
+  .live div.hx { cursor:default; }
+  .live .hx .when { flex:none; width:96px; color:var(--muted); font-size:12px; }
+  .live .hx .what { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; font-size:14px; } .live .hx .what .muted { font-size:12px; }
+  .live .pill { flex:none; font:600 11px ui-monospace, Menlo, monospace; padding:2px 8px; border-radius:10px; letter-spacing:.04em; display:inline-flex; gap:6px; align-items:center; }
+  .live .pill.ok, .live .pill.allow { background:color-mix(in srgb, var(--good) 20%, transparent); color:var(--good); }
+  .live .pill.deny { background:color-mix(in srgb, var(--bad) 20%, transparent); color:var(--bad); }
+  .live .pill.run, .live .pill.muted { background:color-mix(in srgb, var(--accent) 15%, transparent); color:var(--accent); }
+  .live .trace ol { margin:0; padding:0; list-style:none; font:12px/1.5 ui-monospace, Menlo, monospace; }
+  .live .trace li { display:flex; gap:12px; } .live .trace li .t { color:var(--muted); width:48px; flex:none; }
+  .live .trace li.est { color:var(--accent); } .live .trace li.allow { color:var(--good); } .live .trace li.deny { color:var(--bad); }
+  .live .chat-inline .chat-log { max-height:360px; min-height:140px; } .live .chat-inline .chat-head { padding:0 0 8px; }
+  .live .lede { color:var(--muted); margin:0; }
+</style>
+<div class="live">
+  <div class="left">
+    <div>
+      <h1 style="margin:0 0 6px">Live trace</h1>
+      <p class="lede">Use the app here. On the right, the architecture for what you are doing lights up service by service as your request travels. Boxes tagged <em>est.</em> have no live signal and are timed from the previous hop.</p>
+    </div>
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab sel" role="tab" aria-selected="true" data-tab="photo">Add card</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="chat">Assistant</button>
+      </div>
+      <section id="pane-photo">{% include "_upload_form.html" %}</section>
+      <section id="pane-chat" hidden>{% include "_chat_inline.html" %}</section>
+    </div>
+  </div>
+  <div class="right">
+    <div class="diagram">{% include "_live_lanes.html" %}</div>
+    <div class="panel trace" id="trace">
+      <h3 id="trace-title">What it did</h3>
+      <p id="trace-did" class="muted">Upload a card, send the assistant a message, or click a transaction below to replay it.</p>
+      <ol id="trace-log"></ol>
+    </div>
+    {% include "_live_history.html" %}
+  </div>
+</div>
+{% include "_live_js.html" ignore missing %}
+{% endblock %}
