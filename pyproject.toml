@@ -20,14 +20,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "moto[dynamodb,s3,cognitoidp]>=5", "ruff>=0.6"]
+dev = ["pytest>=8", "moto[dynamodb,s3,cognitoidp]>=5", "ruff>=0.6", "markdown>=3.7"]
 infra = ["aws-cdk-lib>=2.278.0", "constructs>=10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-pokemanager = ["web/templates/*.html", "grading/*.md"]
+pokemanager = ["web/templates/*.html", "web/*.json", "grading/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
