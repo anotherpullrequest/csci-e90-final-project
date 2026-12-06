@@ -44,6 +44,14 @@
   .live .trace li.est { color:var(--accent); } .live .trace li.allow { color:var(--good); } .live .trace li.deny { color:var(--bad); }
   .live .chat-inline .chat-log { max-height:360px; min-height:140px; } .live .chat-inline .chat-head { padding:0 0 8px; }
   .live .lede { color:var(--muted); margin:0; }
+  .live .how { margin:0; }
+  .live .how h3 { margin:0 0 8px; font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .live .how ul { margin:0; padding-left:18px; font-size:13px; line-height:1.45; color:var(--muted); }
+  .live .how li { margin-bottom:8px; } .live .how li:last-child { margin-bottom:0; } .live .how strong { color:var(--ink); }
+  .live .how .dot { display:inline-block; width:10px; height:10px; border-radius:50%; vertical-align:middle; margin:0 4px 2px 0; border:1px solid var(--line); }
+  .live .how .dot.on { background:var(--accent); border-color:var(--accent); box-shadow:0 0 6px var(--accent); }
+  .live .how .dot.done { background:color-mix(in srgb, var(--accent) 30%, var(--card)); border-color:var(--accent); }
+  .live .how .dot.allow { background:var(--good); border-color:var(--good); } .live .how .dot.deny { background:var(--bad); border-color:var(--bad); }
 </style>
 <div class="live">
   <div class="left">
@@ -58,6 +66,27 @@
       </div>
       <section id="pane-photo">{% include "_upload_form.html" %}</section>
       <section id="pane-chat" hidden>{% include "_chat_inline.html" %}</section>
+    </div>
+    <div class="panel how" id="how">
+      <h3>How the trace works</h3>
+      <ul>
+        <li><strong>Real signals light the boxes.</strong> The upload script reports each step it takes (presigned
+          URL, each file to S3, done), the status poll reports identifying, grading and ready, and the chat stream
+          reports every tool call with the policy decision the Gateway returned. Each one lights its box the moment
+          it arrives.</li>
+        <li><strong>Estimated hops are marked.</strong> Services that never talk to the browser, such as EventBridge,
+          Step Functions and the interceptor's fact lookups, light 300 ms after the previous real signal and carry an
+          <em>est.</em> tag. The step log says <em>(est.)</em> too. Nothing estimated is shown as live.</li>
+        <li><strong>Colours.</strong> <span class="dot on"></span>in progress · <span class="dot done"></span>done ·
+          <span class="dot allow"></span>Cedar allowed · <span class="dot deny"></span>denied or failed.</li>
+        <li><strong>What it did.</strong> The log on the right lists every hop with its time since the request started.
+          The one-line summary comes from the server's record of the transaction.</li>
+        <li><strong>History and replay.</strong> Every upload and every Gateway decision is stored, so the list refreshes
+          every 5 seconds and a click replays a transaction's path from its stored steps, with no new request. Admin
+          reviews are listed but not replayable, because no Gateway call happened.</li>
+        <li><strong>Confirm is yours, not the agent's.</strong> Clicking Confirm in the chat is a web-app call with
+          your own token. The lane shows it re-entering the Gateway and the policy allowing it.</li>
+      </ul>
     </div>
   </div>
   <div class="right">

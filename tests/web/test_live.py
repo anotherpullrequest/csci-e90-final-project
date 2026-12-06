@@ -30,6 +30,13 @@ def test_live_page_for_collector(client):
         assert f'data-node="{node}"' in t, node
 
 
+def test_live_page_explains_the_trace_under_the_form_box(client):
+    t = client.get("/live").text
+    assert 'id="how"' in t and "How the trace works" in t and "Estimated hops are marked" in t and "(est.)" in t
+    assert t.index('id="pane-chat"') < t.index('id="how"') < t.index('class="right"')  # left column, below the tabs
+    assert "History and replay" in t and "Confirm is yours, not the agent" in t
+
+
 def test_live_redirects_admin(app, client):
     admin = User("adm", "adm@example.com", "admin")
     app.dependency_overrides[current_user] = lambda: admin

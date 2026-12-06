@@ -1,0 +1,45 @@
+  // Renders the assistant's reply: a small markdown subset (paragraphs, **bold**, *italic*, `code`, headings, bullet
+  // and numbered lists, pipe tables, [links](https://…)) plus listing ids (L-003, L-FAIR150, L-U-1a2b3c4d) and Shop
+  // order ids (SO-RECENT) as links to the Marketplace and Orders pages. Everything is HTML-escaped first, so nothing
+  // the model says, or quotes from a listing description, is rendered as HTML. Shared by the chat panel and the Live tab.
+  var ID_SRC = "\\bL-(?:U-[0-9a-f]{8}|[A-Z0-9]+(?:-[A-Z0-9]+)*)\\b|\\bSO-[A-Z0-9]+(?:-[A-Z0-9]+)*\\b";
+  var IDS = new RegExp(ID_SRC, "g");
+  var INLINE = new RegExp("(`[^`\\n]+`)|\\*\\*([^*\\n]+)\\*\\*|\\*([^*\\n]+)\\*|\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|" + ID_SRC, "g");
+  var TABLE_ROW = /^\s*\|.*\|\s*$/, TABLE_SEP = /^\s*\|?\s*:?-{2,}[-:\s|]*$/, RULE = /^\s*(-{3,}|\*{3,})\s*$/;
+  var BULLET = /^\s*[-*•]\s+(.*)$/, NUMBER = /^\s*\d+[.)]\s+(.*)$/, HEADING = /^#{1,6}\s+(.*)$/;
+  function escapeHtml(s) { return s.replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function anchor(href, text) { return '<a href="' + href + '" target="_blank" rel="noopener">' + text + "</a>"; }
+  function idLink(id) { return id.indexOf("SO-") === 0 ? anchor("/orders#order-" + id, id) : anchor("/marketplace?q=" + id + "#listing-" + id, id); }
+  function linkIds(escaped) { return escaped.replace(IDS, idLink); }
+  function inline(escaped) {
+    return escaped.replace(INLINE, function (m, code, bold, em, text, url) {
+      if (code) return "<code>" + code.slice(1, -1) + "</code>";
+      if (bold) return "<strong>" + inline(bold) + "</strong>";
+      if (em) return "<em>" + inline(em) + "</em>";
+      if (text) return /^(https?:\/\/|\/(?!\/))/.test(url) ? anchor(url, inline(text)) : m;
+      return idLink(m);
+    });
+  }
+  function cells(line) { return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); }); }
+  function renderMarkdown(src) {
+    var lines = escapeHtml(src).split("\n"), out = [], para = [], i = 0, m;
+    function flush() { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } }
+    function row(tag, line) { return "<tr>" + cells(line).map(function (c) { return "<" + tag + ">" + inline(c) + "</" + tag + ">"; }).join("") + "</tr>"; }
+    while (i < lines.length) {
+      var l = lines[i];
+      if (TABLE_ROW.test(l) && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1])) {
+        flush(); var body = ""; var head = row("th", l); i += 2;
+        while (i < lines.length && TABLE_ROW.test(lines[i])) { body += row("td", lines[i]); i++; }
+        out.push('<div class="md-table"><table><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>");
+      } else if (BULLET.test(l) || NUMBER.test(l)) {
+        flush(); var re = BULLET.test(l) ? BULLET : NUMBER, tag = re === BULLET ? "ul" : "ol", items = "";
+        while (i < lines.length && (m = re.exec(lines[i]))) { items += "<li>" + inline(m[1]) + "</li>"; i++; }
+        out.push("<" + tag + ">" + items + "</" + tag + ">");
+      } else if ((m = HEADING.exec(l))) { flush(); out.push('<p class="md-h">' + inline(m[1]) + "</p>"); i++; }
+      else if (RULE.test(l)) { flush(); out.push("<hr>"); i++; }
+      else if (l.trim() === "") { flush(); i++; }
+      else { para.push(l); i++; }
+    }
+    flush();
+    return out.join("");
+  }

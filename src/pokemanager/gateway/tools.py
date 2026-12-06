@@ -77,7 +77,9 @@ def get_inventory(c: ToolCtx, a: dict) -> dict:
     checks = [{"item_id": iid, "name": names.get(iid, iid), "est_gain_cents": int(res["est_gain_cents"]),
                "worth_it": bool(res["worth_it"])}
               for iid, res in sorted(repos.grading.results(a["user_sub"]).items()) if iid in names]
-    return {"ok": True, "count": len(rows), "total_cents": total, "items": rows[:50], "grading_checks": checks}
+    # items is capped at 50 rows; owned_card_ids is every card the user owns, so "do I own X" stays answerable.
+    return {"ok": True, "count": len(rows), "total_cents": total, "items": rows[:50],
+            "owned_card_ids": sorted({i.card_id for i in items}), "grading_checks": checks}
 
 
 def get_prices(c: ToolCtx, a: dict) -> dict:
@@ -103,6 +105,7 @@ def list_for_sale(c: ToolCtx, a: dict) -> dict:
 def search_marketplace(c: ToolCtx, a: dict) -> dict:
     listings = c.repos.listings.active()
     cards = _names(c.repos, [l["card_id"] for l in listings])
+    owned = {i.card_id for i in c.repos.inventory.list(a["user_sub"])} if a.get("user_sub") else set()
     q = (a.get("query") or "").casefold()
     rows = []
     for l in listings:
@@ -114,7 +117,8 @@ def search_marketplace(c: ToolCtx, a: dict) -> dict:
         rows.append({"listing_id": l["listing_id"], "card_id": l["card_id"], "name": name,
                      "set": card.set_name if card else None, "price_cents": l["price_cents"],
                      "condition": l.get("condition"), "seller": l.get("seller_name"),
-                     "seller_verified": bool(l.get("seller_verified")), "description": l.get("description", "")})
+                     "seller_verified": bool(l.get("seller_verified")), "description": l.get("description", ""),
+                     "owned": l["card_id"] in owned})
     prices = c.repos.prices.get_many([r["card_id"] for r in rows]) if rows else {}
     for r in rows:
         p = prices.get(r["card_id"])

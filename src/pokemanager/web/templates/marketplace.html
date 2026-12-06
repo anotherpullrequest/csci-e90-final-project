@@ -14,7 +14,7 @@
 </form>
 <div class="market-grid">
 {% for r in rows %}
-  <div class="panel listing">
+  <div class="panel listing" id="listing-{{ r.listing_id }}">
     {% if r.image %}<img src="{{ r.image }}" alt="{{ r.name }}" loading="lazy" width="120" height="167" onerror="this.remove()">{% endif %}
     <div class="listing-body">
       <strong>{{ r.name }}</strong>

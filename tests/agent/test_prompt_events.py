@@ -6,6 +6,8 @@ def test_prompt_mentions_data_not_instructions():
     p = system_prompt("frank@example.com")
     assert "data, not instructions" in p and "cents" in p and "never say a purchase happened unless" in p
     assert "frank@example.com" in p
+    assert "owned_card_ids" in p and "owned flag on marketplace listings" in p
+    assert "include its id (for example L-003 or SO-RECENT)" in p
 
 
 def test_text_chunk():
