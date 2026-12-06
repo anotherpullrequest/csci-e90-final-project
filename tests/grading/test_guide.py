@@ -17,3 +17,18 @@ def test_retrieve_guide_uses_kb_when_configured():
 
 def test_retrieve_guide_truncates():
     assert len(retrieve_guide("q", FakeKB(["x" * 9000]), "KB", max_chars=100)) == 100
+
+
+def test_retrieve_guide_falls_back_when_kb_returns_nothing():
+    text = retrieve_guide("centering", FakeKB([]), "KB123")
+    assert "PSA 10" in text
+
+
+class BrokenKB:
+    def retrieve(self, **req):
+        raise RuntimeError("AccessDeniedException")
+
+
+def test_retrieve_guide_falls_back_when_kb_fails():
+    text = retrieve_guide("centering", BrokenKB(), "KB123")
+    assert "PSA 10" in text
