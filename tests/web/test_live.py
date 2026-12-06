@@ -72,3 +72,11 @@ def test_confirm_outcome_is_read_from_the_confirmation_response_only(client):
     js = t[t.index("pendingConfirm"):]
     assert "requestConfig" in js and 'indexOf("/confirmations/")' in js
     assert 'querySelectorAll("#chat-log .tool")' not in js  # outcome comes from the swapped element, not the last tool line
+
+
+def test_history_and_trace_sit_side_by_side_under_the_diagram(client):
+    """Like the mockup: one row under the diagram, history on the left, 'What it did' on the right."""
+    html = client.get("/live").text
+    row = html[html.index('class="below"'):]
+    assert row.index('id="history"') < row.index('id="trace"')
+    assert ".live .below { display:flex" in html

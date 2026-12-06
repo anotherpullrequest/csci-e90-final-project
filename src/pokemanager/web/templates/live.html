@@ -25,8 +25,11 @@
   .live .node.deny .box { stroke:var(--bad); stroke-width:2.2; fill:color-mix(in srgb, var(--bad) 22%, var(--card)); filter:drop-shadow(0 0 7px var(--bad)); }
   .live .est-tag { display:none; } .live .node.est .est-tag { display:block; }
   .live .est-tag rect { fill:var(--accent); } .live .est-tag text { font:600 9.5px ui-monospace, Menlo, monospace; fill:var(--on-accent); }
+  .live .below { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .live .below > .panel { flex:1 1 320px; min-width:0; margin:0; }
   .live .history { display:flex; flex-direction:column; gap:8px; }
-  .live .history h3, .live .trace h3 { margin:0 0 4px; font-size:14px; }
+  .live .trace { min-height:180px; }
+  .live .history h3, .live .trace h3 { margin:0 0 4px; font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
   .live .hx { display:flex; gap:12px; align-items:center; width:100%; text-align:left; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
   .live button.hx:hover, .live button.hx.sel { border-color:var(--accent); }
   .live div.hx { cursor:default; }
@@ -59,12 +62,14 @@
   </div>
   <div class="right">
     <div class="diagram">{% include "_live_lanes.html" %}</div>
-    <div class="panel trace" id="trace">
-      <h3 id="trace-title">What it did</h3>
-      <p id="trace-did" class="muted">Upload a card, send the assistant a message, or click a transaction below to replay it.</p>
-      <ol id="trace-log"></ol>
+    <div class="below">
+      {% include "_live_history.html" %}
+      <div class="panel trace" id="trace">
+        <h3 id="trace-title">What it did</h3>
+        <p id="trace-did" class="muted">Upload a card, send the assistant a message, or click a transaction to replay it.</p>
+        <ol id="trace-log"></ol>
+      </div>
     </div>
-    {% include "_live_history.html" %}
   </div>
 </div>
 {% include "_live_js.html" %}

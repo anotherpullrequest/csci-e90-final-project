@@ -15,8 +15,11 @@
     * { box-sizing:border-box; }
     body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
     header { background:var(--card); border-bottom:1px solid var(--line); }
-    nav { max-width:1040px; margin:0 auto; padding:12px 16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+    nav { max-width:1200px; margin:0 auto; padding:12px 16px; display:flex; gap:14px; align-items:center; flex-wrap:nowrap; white-space:nowrap; }
+    nav > * { flex:none; }
     nav .brand { font-weight:700; color:var(--accent); text-decoration:none; margin-right:auto; }
+    nav .who { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }  /* the email gives way first; the row stays one line */
+    @media (max-width: 760px) { nav { flex-wrap:wrap; white-space:normal; } }
     nav a { color:var(--ink); text-decoration:none; }
     nav a.btn { color:var(--on-accent); }
     nav .who { color:var(--muted); font-size:13px; }
