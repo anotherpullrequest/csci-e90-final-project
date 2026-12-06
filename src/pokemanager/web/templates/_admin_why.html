@@ -1,4 +1,4 @@
-<details class="why"><summary>Why</summary>
+<details class="why" id="why-{{ c.sk }}"><summary>Why</summary>
   {% if c.rule_text %}<p><strong>{{ kebab(c.rule_id) }}</strong>: {{ c.rule_text }}</p>{% endif %}
   {% if c.reasons %}<ul class="reasons">{% for w in c.reasons %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
   <p class="muted">source: {{ c.source }}{% if c.source == "button" %} (reported by the web app){% endif %}

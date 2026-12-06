@@ -14,6 +14,7 @@ router = APIRouter(prefix="/admin")
 SINCE = {"1h": 3600, "24h": 86400, "all": None}
 FEED_SIZE = 50
 VERDICTS = ("allow", "deny", "confirm", "error", "approved", "declined")
+NEEDS_APPROVAL = "needs-approval"  # session filter: approvable denies an admin hasn't answered yet
 TRACE_URL = ("https://console.aws.amazon.com/cloudwatch/home?region={region}"
              "#gen-ai-observability/agent-core?traceId={trace}")
 _EMAILS: dict = {"at": 0, "map": {}}
@@ -118,13 +119,25 @@ def sessions(sub: str, request: Request, user: User = Depends(require_admin), em
 
 
 @router.get("/activity/{sub}/{session_id}", response_class=HTMLResponse)
-def session(sub: str, session_id: str, request: Request, user: User = Depends(require_admin),
-            emails: dict = Depends(user_emails)):
+def session(sub: str, session_id: str, request: Request, decision: str = "", rule: str = "",
+            user: User = Depends(require_admin), emails: dict = Depends(user_emails)):
+    """One session's calls. `decision` is a verdict or `needs-approval` (approvable denies not yet answered);
+    `rule` matches the deciding rule or any matched rule. Unknown values mean no filter."""
     repo = request.app.state.deps.repos.decisions
     rows = repo.session(sub, session_id)
     overrides = overrides_by_target(rows)
     region = request.app.state.settings.region
     from pokemanager.web.routes_admin_actions import approvable
     calls = [{**decorate(r, overrides, region), "approvable": approvable(r)} for r in rows]
-    return _render(request, "admin_session.html", {"user": user, "sub": sub, "email": emails.get(sub, sub),
-                                                   "session_id": session_id, "calls": calls})
+    decision = decision if decision in VERDICTS or decision == NEEDS_APPROVAL else ""
+    rule = rule if rule in RULE_NAMES else ""
+    if decision == NEEDS_APPROVAL:
+        calls = [c for c in calls if c["approvable"] and not c["override"]]
+    elif decision:
+        calls = [c for c in calls if c["verdict"] == decision]
+    if rule:
+        calls = [c for c in calls if c.get("rule_id") == rule or rule in (c.get("rules_matched") or [])]
+    return _render(request, "admin_session.html", {
+        "user": user, "sub": sub, "email": emails.get(sub, sub), "session_id": session_id, "calls": calls,
+        "verdicts": VERDICTS, "rules": RULE_NAMES, "f": {"decision": decision, "rule": rule},
+        "filtered": bool(decision or rule)})

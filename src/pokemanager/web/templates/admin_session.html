@@ -1,9 +1,27 @@
 {% extends "_bare.html" if partial else "base.html" %}
 {% block title %}Session · Agent activity{% endblock %}
 {% block content %}
-<div id="activity" hx-get="{{ refresh_url }}" hx-trigger="every 5s [!document.activeElement.closest('.decide')]" hx-select="#activity" hx-swap="outerHTML">
 <p><a href="/admin/activity/{{ sub }}">← {{ email }}</a> · <a href="/admin">All activity</a></p>
 <h1>Session <span class="muted" style="font-size:.6em">{{ session_id }}</span></h1>
+{#- The filter form stays outside #activity: the live refresh swaps only the timeline and keeps the query. -#}
+<form class="filters row" method="get" action="/admin/activity/{{ sub }}/{{ session_id }}" id="session-filters">
+  <select name="decision" aria-label="Verdict">
+    <option value="">All calls</option>
+    <option value="needs-approval"{{ " selected" if f.decision == "needs-approval" }}>Needs approval</option>
+    {% for d in verdicts %}<option value="{{ d }}"{{ " selected" if f.decision == d }}>{{ d }}</option>{% endfor %}
+  </select>
+  <select name="rule" aria-label="Rule"><option value="">Any rule</option>
+    {% for r in rules %}<option value="{{ r }}"{{ " selected" if f.rule == r }}>{{ kebab(r) }}</option>{% endfor %}</select>
+  {% if filtered %}<a class="small" href="/admin/activity/{{ sub }}/{{ session_id }}">All calls</a>{% endif %}
+  <noscript><button class="btn" type="submit">Filter</button></noscript>
+</form>
+<script>
+(function () {
+  var f = document.getElementById("session-filters");
+  if (f) f.querySelectorAll("select").forEach(function (el) { el.addEventListener("change", function () { f.submit(); }); });
+})();
+</script>
+<div id="activity" hx-get="{{ refresh_url }}" hx-trigger="every 5s [!document.activeElement.closest('.decide')]" hx-select="#activity" hx-swap="outerHTML">
 <ol class="timeline">
 {% for c in calls %}
   <li class="node v-{{ c.verdict }}" id="call-{{ c.sk }}">
@@ -16,7 +34,8 @@
     {% include "_admin_why.html" %}
     {% if c.tool == "return_order" and c.decision == "deny" and not c.override %}{% include "_admin_return_actions.html" %}{% endif %}
   </li>
-{% else %}<li class="muted">No calls in this session.</li>{% endfor %}
+{% else %}<li class="muted">{% if filtered %}No calls match. <a href="/admin/activity/{{ sub }}/{{ session_id }}">All calls</a>{% else %}No calls in this session.{% endif %}</li>{% endfor %}
 </ol>
 </div>
+{% include "_admin_live.html" %}
 {% endblock %}

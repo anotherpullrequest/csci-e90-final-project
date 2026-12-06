@@ -111,7 +111,7 @@ def test_pending_excludes_returned_and_collapses_repeats(boss, deps):
 def test_approvals_page_lists_pending(boss, deps):
     sk = deny_row(deps)
     page = boss.get("/admin/approvals").text
-    assert f'href="/admin/activity/frank/s7#call-{sk}"' in page and "return-window" in page
+    assert f'href="/admin/activity/frank/s7?decision=needs-approval#call-{sk}"' in page and "return-window" in page
 
 
 def test_approvals_empty_state(boss):

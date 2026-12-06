@@ -98,6 +98,7 @@ on the record.*
 
 ### Session timeline (`/admin/activity/{sub}/{session_id}`)
 
+- *(amended 2026-12-06)* A filter bar above the timeline: a verdict dropdown (the feed's verdicts plus **Needs approval**, which keeps approvable denies an admin hasn't answered) and a rule dropdown; the filter lives in the query string, the 5 s refresh keeps it, and the Approvals page's Review links open the session with `?decision=needs-approval`. Open Why panels are reopened after each refresh.
 - A vertical timeline of the session's tool calls in order. Each node has:
   - time and tool;
   - verdict colour and risk badge;
@@ -167,7 +168,7 @@ From stored data only; no new tracking:
 ### Architecture tab (`/architecture`)
 
 - Visible to everyone, signed in or not, since it's useful for the class audience.
-- Shows the existing `diagrams/compact-architecture.svg`, copied into the web app's static files, scaled to the page,
+- Shows the existing `proposal/diagrams/compact-architecture.svg`, copied into the web app's static files, scaled to the page,
   with a short legend listing each AWS service and its role in PokeManager:
   - CloudFront, ALB and ECS Fargate (web);
   - Cognito;
