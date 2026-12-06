@@ -1,10 +1,12 @@
 # PokeManager runbook: collection site, value chart and governed assistant
 
 How to deploy, seed, use and tear down PokeManager from a clean checkout. All commands run from the repository root.
+The code, infrastructure and this documentation were co-built with Claude Code, mostly on Claude Opus 5.5, with
+Al Pacheco as architect and product owner.
 
 ## Prerequisites
 
-- An AWS account with Bedrock model access to **Claude Sonnet 4.6** (`us.anthropic.claude-sonnet-4-6`) in `us-east-1`.
+- An AWS account with Bedrock model access to **Claude Sonnet 4.6** (`us.anthropic.claude-sonnet-4-6`) and **Titan Text Embeddings V2** (`amazon.titan-embed-text-v2:0`, for the grading-guide Knowledge Base) in `us-east-1`.
   - To use a different model, pass `-c bedrock_model_id=<inference profile id>` to `cdk deploy`.
 - AWS credentials in `.env` (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION=us-east-1`). The file is gitignored.
 - Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js with the AWS CDK CLI (`npm i -g aws-cdk`), and Docker Desktop running. Docker builds ARM64 images.
@@ -26,12 +28,13 @@ cdk bootstrap aws://$ACCOUNT/us-east-1 -c budget_email=<you@example.edu>   # onc
 cdk deploy --all -c budget_email=<you@example.edu> --require-approval never
 ```
 
-This creates six stacks:
+This creates seven stacks:
 
 | Stack | What it holds |
 |---|---|
 | `PokeManagerIdentity` | Cognito user pool (groups `collector` and `admin`), pre-token Lambda that adds the `role` claim |
 | `PokeManagerData` | Fifteen DynamoDB tables (catalog, prices, history, inventory, grading, sessions, listings, wallets, orders, returns, confirmations, decisions…), plus the photos bucket (private, EventBridge enabled) |
+| `PokeManagerKnowledge` | Grading-guide Knowledge Base: private docs bucket holding `grading_guide.md`, S3 Vectors bucket and index (1024-dim cosine), Titan Embeddings V2, fixed-size chunks (300 tokens, 20% overlap), and an ingestion job that re-runs whenever the guide text changes. Output `KnowledgeBaseId` |
 | `PokeManagerPipeline` | Identify / Grade / MarkFailed Lambdas, Step Functions state machine, EventBridge rule on `manifest.json`; the `RefreshPrices` Lambda and its `DailyPriceRefresh` schedule (06:00 UTC) |
 | `PokeManagerWeb` | VPC (no NAT), ALB reachable only from CloudFront, Fargate service, CloudFront distribution, Cognito domain and app client, session secret, bucket CORS |
 | `PokeManagerAgent` | AgentCore Gateway (Cognito JWT), 4 tool Lambdas (Collection, Market, Grading, Shop), the interceptor Lambda (request + response), Policy engine with 16 Cedar policies, the Runtime agent (Strands), SSM parameters `/pokemanager/gateway_url` and `/pokemanager/runtime_arn` |
@@ -118,14 +121,29 @@ aws lambda invoke --function-name "$FN" /dev/stdout
 
 If `shops#boston` reports `failed`, Overpass was busy; run it again later.
 
+### Grading-guide Knowledge Base
+
+The Grade Lambda and the assistant's `search_grading_guide` tool retrieve PSA/CGC standards from the Knowledge Base (`KB_ID` in their environment). Ingestion starts automatically at the end of a `PokeManagerKnowledge` deploy and takes about a minute; until it completes, retrieval returns nothing and the code falls back to the bundled copy of the guide. To check or re-run it:
+
+```sh
+KB=$(aws cloudformation describe-stacks --stack-name PokeManagerKnowledge --query "Stacks[0].Outputs[?OutputKey=='KnowledgeBaseId'].OutputValue" --output text)
+DS=$(aws cloudformation describe-stacks --stack-name PokeManagerKnowledge --query "Stacks[0].Outputs[?OutputKey=='DataSourceId'].OutputValue" --output text)
+aws bedrock-agent list-ingestion-jobs --knowledge-base-id $KB --data-source-id $DS --query "ingestionJobSummaries[0].[status,statistics.numberOfDocumentsScanned]" --output text
+aws bedrock-agent-runtime retrieve --knowledge-base-id $KB --retrieval-query '{"text":"what does PSA 9 mean"}' --query "retrievalResults[0].content.text" --output text
+```
+
+Edit `src/pokemanager/grading/grading_guide.md` and redeploy `PokeManagerKnowledge` to change what is retrieved.
+
 ### Price refresh
 
-The `RefreshPrices` Lambda runs daily at 06:00 UTC (EventBridge Scheduler `DailyPriceRefresh`). It records each catalog card's TCGplayer market price from TCGdex and updates its raw price; graded prices are never changed. It logs counts only. To run it now:
+The `RefreshPrices` Lambda runs daily at 06:00 UTC (EventBridge Scheduler `DailyPriceRefresh`). It records each catalog card's TCGplayer market price from TCGdex, updates its raw price and stores the card's rarity (used by the collection's rarity sort); graded prices are never changed. It logs counts only. To run it now:
 
 ```sh
 FN=$(aws lambda list-functions --query "Functions[?contains(FunctionName,'RefreshPrices')].FunctionName" --output text)
 aws lambda invoke --function-name "$FN" /dev/stdout
 ```
+
+The web app keeps each card's price history in memory for 30 minutes (`src/pokemanager/web/history_cache.py`), so the value charts pick up a manual refresh within half an hour; restarting the ECS task clears it at once.
 
 ### Re-pick Frank's cards
 

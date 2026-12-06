@@ -12,3 +12,5 @@ cdk.out/
 .pytest_cache/
 .ruff_cache/
 .demo-password
+.DS_Store
+build/

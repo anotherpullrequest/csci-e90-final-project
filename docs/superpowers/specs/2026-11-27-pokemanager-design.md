@@ -297,4 +297,4 @@ Each layer leaves the app working end to end.
 CDK stack boundaries, table keys, file layout, model IDs, prompt wording, page styling, polling intervals, exact seed volumes, and the Step Functions error handling.
 
 ## Appendix: proposal impact
-`proposal.md` describes the earlier support-agent idea. It needs a rewrite for PokeManager before **Dec 1**, plus new Phase 1 and Phase 2 diagrams (Phase 1 = layers 1–3b, Phase 2 = layer 4).
+`proposal/proposal.md` describes the earlier support-agent idea. It needs a rewrite for PokeManager before **Dec 1**, plus new Phase 1 and Phase 2 diagrams (Phase 1 = layers 1–3b, Phase 2 = layer 4).
