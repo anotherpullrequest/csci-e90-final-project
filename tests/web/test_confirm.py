@@ -67,7 +67,7 @@ def test_confirm_cross_origin_rejected(actions):
 def test_confirm_deny_shows_rule(actions):
     actions.gw.outcome = ToolOutcome("deny", "over_budget", None, "denied")
     cid = pending(actions.repos)
-    assert "Not allowed: over-budget" in actions.post(f"/confirmations/{cid}").text
+    assert "over-budget" in actions.post(f"/confirmations/{cid}").text
 
 
 def test_confirm_sets_chat_note(actions):

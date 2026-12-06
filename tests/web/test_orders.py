@@ -19,6 +19,8 @@ def test_orders_lists_items(actions, orders):  # noqa: F811
     assert r.status_code == 200 and "Pikachu" in r.text and "$30.00" in r.text and "Mewtwo" not in r.text
     assert 'hx-post="/orders/SO-RECENT/single/return"' in r.text and "Returned" in r.text
     assert "Damaged in shipping" in r.text
+    assert 'id="order-SO-RECENT"' in r.text
+    assert '<table class="order-items">' in r.text and '<td class="actions">' in r.text  # right-aligned Return column
 
 
 def test_return_allow_fragment(actions, orders):  # noqa: F811
@@ -31,7 +33,7 @@ def test_return_allow_fragment(actions, orders):  # noqa: F811
 
 def test_return_deny_fragment(actions, orders):  # noqa: F811
     actions.gw.outcome = ToolOutcome("deny", "opened_sealed", None, "")
-    assert "Not allowed: opened-sealed" in actions.post("/orders/SO-RECENT/single/return",
+    assert "opened-sealed" in actions.post("/orders/SO-RECENT/single/return",
                                                         data={"reason": "changed_mind"}).text
 
 
@@ -40,7 +42,8 @@ def test_grade_button_calls_gateway_with_button_source(actions, deps):  # noqa: 
     assert 'hx-post="/items/g1/grade"' in actions.get("/cards/g1").text
     actions.gw.outcome = ToolOutcome("deny", "no_grading_check", None, "")
     r = actions.post("/items/g1/grade")
-    assert "Not allowed: no-grading-check" in r.text
+    assert "Not allowed: The card hasn&#x27;t had a grading check yet." in r.text
+    assert '<span class="rule">no-grading-check</span>' in r.text
     assert actions.gw.calls[0][2:] == ("submit_grading", {"item_id": "g1"}, "button")
 
 

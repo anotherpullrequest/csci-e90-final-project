@@ -23,3 +23,11 @@ def test_dark_buttons_use_readable_text_token(client, seeded):
     page = client.get("/").text
     assert re.search(r'\[data-theme="dark"\]\s*\{[^}]*--on-accent:\s*#[0-9a-fA-F]{3,6}', page)
     assert re.search(r"\.btn \{[^}]*color:var\(--on-accent\)", page)
+
+
+def test_inline_scripts_have_balanced_braces(client_no_auth, client):
+    """A stray brace once broke the whole header script: no sign-in focus, no theme toggle, no chart redraw."""
+    import re
+    for page in (client_no_auth.get("/architecture").text, client.get("/").text):
+        for body in re.findall(r"<script>([\s\S]*?)</script>", page):
+            assert body.count("{") == body.count("}"), body[:120]
