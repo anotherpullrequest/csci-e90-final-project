@@ -62,7 +62,9 @@ def test_summarize_change_and_day_change():
     days = [D("2026-11-01") + timedelta(days=i) for i in range(4)]
     s = summarize(list(zip(days, [0, 100, 120, 110])))
     assert s == {"start_cents": 0, "end_cents": 110, "change_cents": 110, "change_pct": None,
-                 "day_change_cents": -10, "day_change_pct": -8.3}
+                 "day_change_cents": -10, "day_change_pct": -8.3, "added_cents": 0,
+                 "total_change_cents": 110, "total_change_pct": None,
+                 "day_total_change_cents": -10, "day_total_change_pct": -8.3}
 
 
 def test_summarize_card_series_skips_none():
@@ -73,9 +75,9 @@ def test_summarize_card_series_skips_none():
 
 
 def test_summarize_empty_and_all_none():
-    keys = ("start_cents", "end_cents", "change_cents", "change_pct", "day_change_cents", "day_change_pct")
-    assert summarize([]) == dict.fromkeys(keys)
-    assert summarize([(D("2026-11-01"), None)]) == dict.fromkeys(keys)
+    from pokemanager.portfolio import SUMMARY_KEYS
+    assert summarize([]) == dict.fromkeys(SUMMARY_KEYS)
+    assert summarize([(D("2026-11-01"), None)]) == dict.fromkeys(SUMMARY_KEYS)
 
 
 def test_range_lengths():
@@ -109,6 +111,21 @@ def test_change_excludes_cards_added_during_range():
     assert s["start_cents"] == 100 and s["end_cents"] == 160
     assert s["change_cents"] == 10 and s["change_pct"] == 6.7
     assert s["day_change_cents"] == 10 and s["day_change_pct"] == 6.7
+    # The line plots the total, so the headline follows it: cards added count, and the market move is shown apart.
+    assert s["added_cents"] == 50 and s["total_change_cents"] == 60 and s["total_change_pct"] == 60.0
+    assert s["day_total_change_cents"] == 10 and s["day_total_change_pct"] == 6.7
+
+
+def test_total_change_counts_a_card_added_today():
+    from pokemanager.portfolio import portfolio_contributions
+    hist = {"A": H("A", daily("2026-10-01", 60, 100)), "B": H("B", daily("2026-10-01", 60, 900))}
+    items = [item("A", "2026-11-01"), item("B", "2026-11-03")]
+    start, end = D("2026-11-01"), D("2026-11-03")
+    series = portfolio_series(items, hist, start, end)
+    s = summarize(series, portfolio_contributions(items, hist, start, end))
+    assert s["change_cents"] == 0 and s["day_change_cents"] == 0
+    assert s["total_change_cents"] == 900 and s["total_change_pct"] == 900.0 and s["added_cents"] == 900
+    assert s["day_total_change_cents"] == 900 and s["day_total_change_pct"] == 900.0
 
 
 def test_all_range_growth_by_buying_is_not_a_gain():

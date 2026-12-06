@@ -96,3 +96,35 @@ def test_missing_tile_links_to_marketplace(client, seeded, series_catalog, deps)
                              "seller_name": "CardBarn", "seller_verified": True})
     t = client.get("/?set=sv03.5&missing=1").text
     assert "For sale from $12.50" in t and 'href="/marketplace?q=Pikachu"' in t
+
+
+def test_collection_sort_select_and_value_order(client, seeded):
+    t = client.get("/?sort=value").text
+    assert 'name="sort"' in t and 'value="value" selected' in t and 'value="rarity"' in t
+    assert re.search(r'<option value="number"[^>]*>', t)
+
+
+def test_tile_images_fall_back_when_the_scan_is_missing(client, deps):
+    """TCGdex lists a few cards (30th-R/B/G Mew) whose image asset 404s: the tile shows a placeholder, not alt text."""
+    from pokemanager.models import InventoryItem
+    deps.repos.inventory.add(InventoryItem("ash", "m1", "sv03.5-199", None, None, "2026-11-20T00:00:00Z"))
+    html = client.get("/").text
+    assert html.count('class="tile') >= 1
+    for tag in re.findall(r"<img [^>]*>", html):
+        if "/high.png" in tag:
+            assert "onerror=" in tag and "'ph'" in tag
+
+
+def test_card_page_says_a_grading_check_comes_first(client, deps):
+    from pokemanager.models import InventoryItem
+    deps.repos.inventory.add(InventoryItem("ash", "m2", "sv03.5-199", None, None, "2026-11-20T00:00:00Z"))
+    html = client.get("/cards/m2").text
+    assert "No grading estimate for this card." in html and "Needs a grading check first" in html
+
+
+def test_chart_follows_the_set_filter(client, seeded):
+    html = client.get("/?filter=set:sv03.5").text
+    assert 'data-url="/api/portfolio?filter=set%3Asv03.5"' in html
+    assert "151 only" in html and 'class="muted chart-scope"' in html
+    assert '(root.dataset.url.indexOf("?") >= 0 ? "&" : "?")' in html
+    assert 'data-url="/api/portfolio"' in client.get("/").text

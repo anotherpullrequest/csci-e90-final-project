@@ -1,4 +1,4 @@
-from pokemanager.models import CardPrices
+from pokemanager.models import CardHistory, CardPrices
 
 
 def test_put_point_creates_then_adds_keys(repos):
@@ -41,3 +41,12 @@ def test_set_raw_preserves_psa_and_creates_missing(repos):
     assert repos.prices.get("a") == CardPrices("a", 27800, {9: 30000})
     assert repos.prices.get("b") == CardPrices("b", 50, {})
     assert set(repos.prices.get_many(["a", "b", "zz"])) == {"a", "b"}
+
+
+def test_get_many_keeps_sample_until_and_variant(repos):
+    repos.price_history.put_point("c1", "2026-11-29", 1100, "holofoil")
+    repos.price_history.put_sample("c1", {"2026-11-27": 900, "2026-11-28": 1000}, "2026-11-28")
+    repos.price_history.put_point("c2", "2026-11-29", 5)
+    got = repos.price_history.get_many(["c1", "c2"])
+    assert got["c1"] == CardHistory("c1", {"2026-11-27": 900, "2026-11-28": 1000, "2026-11-29": 1100}, "2026-11-28", "holofoil")
+    assert got["c2"] == CardHistory("c2", {"2026-11-29": 5}, None, None)

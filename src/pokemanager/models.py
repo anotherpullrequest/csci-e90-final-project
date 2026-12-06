@@ -15,6 +15,7 @@ class CatalogCard:
     series_id: str | None = None
     series_name: str | None = None
     release_date: str | None = None  # the set's release date, "YYYY-MM-DD"
+    rarity: str | None = None  # TCGdex rarity text ("Double rare"), filled in by the daily price refresh
 
 
 @dataclass(frozen=True)

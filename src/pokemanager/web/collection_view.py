@@ -8,6 +8,19 @@ UNKNOWN_SET = ("unknown", "Unknown set")  # set for items whose card isn't in th
 _LEADING_DIGITS = re.compile(r"^(\d+)(.*)$")
 
 
+SORTS = ("number", "value", "rarity")
+# Lowest to highest. TCGdex rarity text, compared case-insensitively; anything unlisted sorts below Common.
+RARITY_ORDER = ("common", "uncommon", "rare", "holo rare", "rare holo", "pikachu rare", "double rare", "ultra rare",
+                "ace spec rare", "illustration rare", "shiny rare", "shiny ultra rare", "amazing rare", "radiant rare",
+                "special illustration rare", "hyper rare", "mega rare", "secret rare")
+_RARITY_RANK = {name: i for i, name in enumerate(RARITY_ORDER)}
+
+
+def rarity_rank(rarity: str | None) -> int:
+    """Higher is rarer; unknown or unlisted text ranks below every listed tier."""
+    return _RARITY_RANK.get((rarity or "").strip().casefold(), -1)
+
+
 def collector_sort_key(local_id: str) -> tuple:
     """Numbers first in numeric order ("2" < "10"), then the rest as text ("TG01")."""
     m = _LEADING_DIGITS.match(local_id or "")
@@ -51,6 +64,22 @@ class _Catalog:
         self.sets_in_series = {sid: [s for s in order if self.set_series[s] == sid] for sid in self.series_order}
 
 
+def scope_items(items: list[InventoryItem], cards: dict[str, CatalogCard],
+                filter_: str) -> tuple[list[InventoryItem], str | None]:
+    """The items the page's `set:<id>` / `series:<id>` filter keeps, and a label for the value chart
+    ("151 only", "Scarlet & Violet series only"). No, empty or unknown filter: every item and None."""
+    kind, _, value = (filter_ or "").partition(":")
+    if kind == "set":
+        kept = [i for i in items if (c := cards.get(i.card_id)) and c.set_id == value]
+        name = next((c.set_name for c in cards.values() if c.set_id == value), None)
+        return (kept, f"{name} only") if name else (items, None)
+    if kind == "series":
+        kept = [i for i in items if (c := cards.get(i.card_id)) and _series_of(c)[0] == value]
+        name = next((_series_of(c)[1] for c in cards.values() if _series_of(c)[0] == value), None)
+        return (kept, f"{name} series only") if name else (items, None)
+    return items, None
+
+
 def filter_options(cards: list[CatalogCard], items: list[InventoryItem]) -> list[dict]:
     cat = _Catalog(cards)
     owned = {i.card_id for i in items}
@@ -60,9 +89,20 @@ def filter_options(cards: list[CatalogCard], items: list[InventoryItem]) -> list
         for sid in cat.series_order]
 
 
+def _tile_key(t: dict, sort: str) -> tuple:
+    """Owned before missing; then the chosen order; collector number breaks every tie."""
+    number = collector_sort_key(t["card"].local_id)
+    if sort == "value":  # most valuable first, unpriced last
+        return (t["missing"], t["raw_cents"] is None, -(t["raw_cents"] or 0), number)
+    if sort == "rarity":
+        return (t["missing"], -rarity_rank(t["card"].rarity), number)
+    return (number, t["missing"])
+
+
 def collection_view(items: list[InventoryItem], cards: list[CatalogCard], prices: dict[str, CardPrices],
-                    set_id: str | None, series_id: str | None, missing: bool) -> dict:
+                    set_id: str | None, series_id: str | None, missing: bool, sort: str = "number") -> dict:
     cat = _Catalog(cards)
+    sort = sort if sort in SORTS else "number"
     selected_set = set_id if set_id in cat.set_cards else None
     selected_series = series_id if (selected_set is None and series_id in cat.sets_in_series) else None
     show_missing = bool(missing and selected_set)
@@ -90,7 +130,7 @@ def collection_view(items: list[InventoryItem], cards: list[CatalogCard], prices
                       for c in cat.set_cards[s] if c.card_id not in owned_ids]
         if not tiles:
             return None
-        tiles.sort(key=lambda t: (collector_sort_key(t["card"].local_id), t["missing"]))
+        tiles.sort(key=lambda t: _tile_key(t, sort))
         total = len(cat.set_cards[s])
         return {"set_id": s, "set_name": cat.set_name[s], "owned": len(owned_ids), "total": total,
                 "pct": len(owned_ids) * 100 // total if total else 0, "tiles": tiles}
@@ -112,4 +152,4 @@ def collection_view(items: list[InventoryItem], cards: list[CatalogCard], prices
         else:
             groups.append({"series_id": OTHER[0], "series_name": OTHER[1], "sets": [unknown_set]})
     return {"selected_set": selected_set, "selected_series": selected_series, "show_missing": show_missing,
-            "groups": groups}
+            "sort": sort, "groups": groups}

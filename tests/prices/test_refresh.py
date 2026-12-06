@@ -33,7 +33,7 @@ def test_refresh_writes_point_and_raw_keeps_psa(repos):
     h = repos.price_history.get("A")
     assert h.points == {TODAY: 28126} and h.variant == "holofoil"
     assert repos.prices.get("A") == CardPrices("A", 28126, {9: 30000})
-    assert counts == {"fetched": 3, "priced": 2, "unpriced": 1, "failed": 0}
+    assert counts == {"fetched": 3, "priced": 2, "unpriced": 1, "failed": 0, "rarity": 0}
 
 
 def test_unpriced_card_is_skipped(repos):
@@ -45,7 +45,7 @@ def test_unpriced_card_is_skipped(repos):
 def test_404_card_is_unpriced_not_failed(repos):
     cards(repos, "A", "Z")
     counts = refresh_prices(repos, client({"A": 2.0, "Z": 404}, Counter()), TODAY)
-    assert counts == {"fetched": 2, "priced": 1, "unpriced": 1, "failed": 0}
+    assert counts == {"fetched": 2, "priced": 1, "unpriced": 1, "failed": 0, "rarity": 0}
 
 
 def test_one_failure_does_not_fail_run(repos):
@@ -80,7 +80,7 @@ def test_non_json_or_odd_body_is_a_card_failure_not_a_crash(repos):
             return httpx.Response(200, json=[1, 2])
         return httpx.Response(200, json={"pricing": {"tcgplayer": {"normal": {"marketPrice": 1.0}}}})
     counts = refresh_prices(repos, httpx.Client(transport=httpx.MockTransport(h)), TODAY)
-    assert counts == {"fetched": 3, "priced": 1, "unpriced": 0, "failed": 2}
+    assert counts == {"fetched": 3, "priced": 1, "unpriced": 0, "failed": 2, "rarity": 0}
 
 
 def test_repo_writes_happen_on_the_calling_thread(repos):
@@ -105,3 +105,15 @@ def test_refresh_skips_pinned(repos):
     assert repos.prices.get("A").raw_cents == 24000 and hits["A"] == 0
     assert repos.price_history.get("A") is None
     assert counts["fetched"] == 1 and counts["priced"] == 1
+
+
+def test_refresh_records_rarity_from_the_same_fetch(repos):
+    cards(repos, "A", "B")
+
+    def h(req):
+        cid = req.url.path.rsplit("/", 1)[-1]
+        body = {"rarity": "Double rare", "pricing": {"tcgplayer": {"holofoil": {"marketPrice": 2.0}}}} if cid == "A" else {}
+        return httpx.Response(200, json=body)
+    counts = refresh_prices(repos, httpx.Client(transport=httpx.MockTransport(h)), TODAY)
+    assert counts["rarity"] == 1 and counts["priced"] == 1 and counts["unpriced"] == 1
+    assert repos.catalog.get("A").rarity == "Double rare" and repos.catalog.get("B").rarity is None

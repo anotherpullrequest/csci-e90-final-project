@@ -147,3 +147,12 @@ def test_front_page_refresh_iam_only_frontpage_table(templates):
     assert "Frontpage" in text
     for forbidden in ("CatalogTable", "SessionsTable", "InventoryTable", "bedrock"):
         assert forbidden not in text
+
+
+def test_refresh_can_write_rarity_to_the_catalog(templates):
+    role = _image_fns(templates)[REFRESH][1]["Properties"]["Role"]["Fn::GetAtt"][0]
+    policies = [p for p in templates.pipeline.find_resources("AWS::IAM::Policy").values()
+                if {"Ref": role} in p["Properties"]["Roles"]]
+    catalog = [st for p in policies for st in p["Properties"]["PolicyDocument"]["Statement"]
+               if "CatalogTable" in json.dumps(st["Resource"])]
+    assert any("dynamodb:UpdateItem" in st["Action"] for st in catalog)
