@@ -1,0 +1,64 @@
+{# The Live tab's two lanes. Node ids are the contract with _live_js.html and live_history.py. #}
+<svg id="lane-photo" class="lane" viewBox="0 0 1000 350" role="img" aria-label="Photo pipeline: browser through CloudFront, ALB and the FastAPI web app for presigned URLs; photos straight to S3; EventBridge starts Step Functions; the Identify and Grade Lambdas call Claude vision and the Knowledge Base and write DynamoDB; the browser polls the status.">
+<defs><marker id="lar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="zone-ai" x="0" y="0" width="1000" height="350" rx="12"/>
+<text class="zl" x="14" y="22">PHOTO PIPELINE · ADD A CARD</text>
+<path class="edge" d="M144,68 L183,68" marker-end="url(#lar)"><title>Browser to CloudFront: the presign request</title></path>
+<path class="edge" d="M312,68 L351,68" marker-end="url(#lar)"><title>CloudFront to ALB</title></path>
+<path class="edge" d="M480,68 L519,68" marker-end="url(#lar)"><title>ALB to the FastAPI web app</title></path>
+<path class="edge" d="M80,96 L80,149" marker-end="url(#lar)"><title>Browser to S3: the presigned photo upload</title></path>
+<path class="edge" d="M144,178 L183,178" marker-end="url(#lar)"><title>S3 to EventBridge: object created</title></path>
+<path class="edge" d="M312,178 L351,178" marker-end="url(#lar)"><title>EventBridge to Step Functions</title></path>
+<path class="edge" d="M480,178 L519,178" marker-end="url(#lar)"><title>Step Functions to the Identify Lambda</title></path>
+<path class="edge" d="M648,178 L687,178" marker-end="url(#lar)"><title>Identify Lambda to Grade Lambda</title></path>
+<path class="edge" d="M816,178 L855,178" marker-end="url(#lar)"><title>Grade Lambda to the DynamoDB uploads table</title></path>
+<path class="edge" d="M584,206 L584,259" marker-end="url(#lar)"><title>Identify Lambda to Claude vision</title></path>
+<path class="edge" d="M731,206 L731,259" marker-end="url(#lar)"><title>Grade Lambda to Claude vision</title></path>
+<path class="edge" d="M773,206 L773,233 L920,233 L920,259" marker-end="url(#lar)"><title>Grade Lambda to the Knowledge Base, for the grading guide</title></path>
+<path class="edge-dash" d="M920,150 L920,68 L649,68" marker-end="url(#lar)"><title>DynamoDB back to the FastAPI web app: the status poll</title></path>
+<g class="node" data-node="browser"><rect class="box" x="16" y="40" width="128" height="56" rx="8"/><text class="bt" x="80.0" y="64" text-anchor="middle">Browser</text><text class="bs" x="80.0" y="81" text-anchor="middle">collector</text></g>
+<g class="node" data-node="cloudfront"><rect class="box" x="184" y="40" width="128" height="56" rx="8"/><text class="bt" x="248.0" y="64" text-anchor="middle">CloudFront</text><text class="bs" x="248.0" y="81" text-anchor="middle">HTTPS</text></g>
+<g class="node" data-node="alb"><rect class="box" x="352" y="40" width="128" height="56" rx="8"/><text class="bt" x="416.0" y="64" text-anchor="middle">ALB</text><text class="bs" x="416.0" y="81" text-anchor="middle">origin only</text></g>
+<g class="node" data-node="web"><rect class="box" x="520" y="40" width="128" height="56" rx="8"/><text class="bt" x="584.0" y="64" text-anchor="middle">FastAPI web app</text><text class="bs" x="584.0" y="81" text-anchor="middle">ECS Fargate</text></g>
+<g class="node" data-node="s3"><rect class="box" x="16" y="150" width="128" height="56" rx="8"/><text class="bt" x="80.0" y="174" text-anchor="middle">S3 photos</text><text class="bs" x="80.0" y="191" text-anchor="middle">front + back</text></g>
+<g class="node" data-node="eventbridge"><rect class="box" x="184" y="150" width="128" height="56" rx="8"/><text class="bt" x="248.0" y="174" text-anchor="middle">EventBridge</text><text class="bs" x="248.0" y="191" text-anchor="middle">object created</text><g class="est-tag"><rect x="278" y="142" width="30" height="15" rx="7.5"/><text x="293" y="153" text-anchor="middle">est.</text></g></g>
+<g class="node" data-node="stepfn"><rect class="box" x="352" y="150" width="128" height="56" rx="8"/><text class="bt" x="416.0" y="174" text-anchor="middle">Step Functions</text><text class="bs" x="416.0" y="191" text-anchor="middle">ProcessCard</text><g class="est-tag"><rect x="446" y="142" width="30" height="15" rx="7.5"/><text x="461" y="153" text-anchor="middle">est.</text></g></g>
+<g class="node" data-node="identify"><rect class="box" x="520" y="150" width="128" height="56" rx="8"/><text class="bt" x="584.0" y="174" text-anchor="middle">Identify λ</text><text class="bs" x="584.0" y="191" text-anchor="middle">vision → catalog</text></g>
+<g class="node" data-node="grade"><rect class="box" x="688" y="150" width="128" height="56" rx="8"/><text class="bt" x="752.0" y="174" text-anchor="middle">Grade λ</text><text class="bs" x="752.0" y="191" text-anchor="middle">vision + fee math</text></g>
+<g class="node" data-node="ddb"><rect class="box" x="856" y="150" width="128" height="56" rx="8"/><text class="bt" x="920.0" y="174" text-anchor="middle">DynamoDB</text><text class="bs" x="920.0" y="191" text-anchor="middle">uploads · grading</text></g>
+<g class="node" data-node="claude"><rect class="box" x="520" y="260" width="296" height="56" rx="8"/><text class="bt" x="668.0" y="284" text-anchor="middle">Amazon Bedrock · Claude vision</text><text class="bs" x="668.0" y="301" text-anchor="middle">identify the card · estimate centering, corners, edges, surface</text></g>
+<g class="node" data-node="kb"><rect class="box" x="856" y="260" width="128" height="56" rx="8"/><text class="bt" x="920.0" y="284" text-anchor="middle">Knowledge Base</text><text class="bs" x="920.0" y="301" text-anchor="middle">S3 Vectors · Titan</text></g>
+<text class="lbl" x="92" y="127" text-anchor="start">presigned POST ×3</text>
+<text class="lbl" x="784" y="62" text-anchor="middle">status poll · every 2s</text>
+</svg>
+<svg id="lane-gateway" class="lane" viewBox="0 0 1000 370" role="img" aria-label="AgentCore Gateway: browser to the FastAPI web app to the AgentCore Runtime, which reasons with Claude and calls a tool; the request interceptor loads trusted facts from DynamoDB; Cedar allows or denies; the tool Lambda writes DynamoDB; the response interceptor records every decision." hidden>
+<defs><marker id="lar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="zone-agent" x="0" y="0" width="1000" height="370" rx="12"/>
+<text class="zl" x="14" y="22">AGENTCORE GATEWAY · ASSISTANT ACTIONS</text>
+<path class="edge" d="M144,68 L183,68" marker-end="url(#lar)"><title>Browser to the FastAPI web app: a chat message</title></path>
+<path class="edge" d="M312,59 L351,59" marker-end="url(#lar)"><title>FastAPI web app to the AgentCore Runtime</title></path>
+<path class="edge" d="M480,68 L519,68" marker-end="url(#lar)"><title>Runtime to Claude: reasoning</title></path>
+<path class="edge" d="M395,96 L395,149" marker-end="url(#lar)"><title>Runtime to the request interceptor: a tool call</title></path>
+<path class="edge-dash" d="M437,150 L437,123 L920,123 L920,149" marker-end="url(#lar)"><title>Request interceptor to DynamoDB: loading trusted facts</title></path>
+<path class="edge" d="M480,178 L519,178" marker-end="url(#lar)"><title>Request interceptor to Cedar policy</title></path>
+<path class="edge" d="M648,178 L687,178" marker-end="url(#lar)"><title>Cedar policy to the tool Lambda, on allow</title></path>
+<path class="edge" d="M816,178 L855,178" marker-end="url(#lar)"><title>Tool Lambda to DynamoDB</title></path>
+<path class="edge" d="M584,206 L584,259" marker-end="url(#lar)"><title>Cedar policy to the response interceptor: allow or deny</title></path>
+<path class="edge" d="M752,206 L752,279 L649,279" marker-end="url(#lar)"><title>Tool Lambda to the response interceptor: the result</title></path>
+<path class="edge" d="M648,297 L855,297" marker-end="url(#lar)"><title>Response interceptor to the decisions table</title></path>
+<path class="edge-dash" d="M520,288 L332,288 L332,77 L351,77" marker-end="url(#lar)"><title>Response interceptor back to the Runtime: the result or denial</title></path>
+<g class="node" data-node="g-browser"><rect class="box" x="16" y="40" width="128" height="56" rx="8"/><text class="bt" x="80.0" y="64" text-anchor="middle">Browser</text><text class="bs" x="80.0" y="81" text-anchor="middle">chat (SSE)</text></g>
+<g class="node" data-node="g-web"><rect class="box" x="184" y="40" width="128" height="56" rx="8"/><text class="bt" x="248.0" y="64" text-anchor="middle">FastAPI web app</text><text class="bs" x="248.0" y="81" text-anchor="middle">your token</text></g>
+<g class="node" data-node="runtime"><rect class="box" x="352" y="40" width="128" height="56" rx="8"/><text class="bt" x="416.0" y="64" text-anchor="middle">AgentCore Runtime</text><text class="bs" x="416.0" y="81" text-anchor="middle">Strands assistant</text></g>
+<g class="node" data-node="g-claude"><rect class="box" x="520" y="40" width="128" height="56" rx="8"/><text class="bt" x="584.0" y="64" text-anchor="middle">Bedrock · Claude</text><text class="bs" x="584.0" y="81" text-anchor="middle">reasoning</text></g>
+<g class="node" data-node="req"><rect class="box" x="352" y="150" width="128" height="56" rx="8"/><text class="bt" x="416.0" y="174" text-anchor="middle">Request interceptor λ</text><text class="bs" x="416.0" y="191" text-anchor="middle">trusted facts</text><g class="est-tag"><rect x="446" y="142" width="30" height="15" rx="7.5"/><text x="461" y="153" text-anchor="middle">est.</text></g></g>
+<g class="node" data-node="cedar"><rect class="box" x="520" y="150" width="128" height="56" rx="8"/><text class="bt" x="584.0" y="174" text-anchor="middle">Cedar policy</text><text class="bs" x="584.0" y="191" text-anchor="middle">allow / deny</text></g>
+<g class="node" data-node="tool"><rect class="box" x="688" y="150" width="128" height="56" rx="8"/><text class="bt" x="752.0" y="174" text-anchor="middle">Tool λ</text><text class="bs" x="752.0" y="191" text-anchor="middle">buy · list · grade · return</text></g>
+<g class="node" data-node="g-ddb"><rect class="box" x="856" y="150" width="128" height="56" rx="8"/><text class="bt" x="920.0" y="174" text-anchor="middle">DynamoDB</text><text class="bs" x="920.0" y="191" text-anchor="middle">listings · wallets · orders</text><g class="est-tag"><rect x="950" y="142" width="30" height="15" rx="7.5"/><text x="965" y="153" text-anchor="middle">est.</text></g></g>
+<g class="node" data-node="resp"><rect class="box" x="520" y="260" width="128" height="56" rx="8"/><text class="bt" x="584.0" y="284" text-anchor="middle">Response interceptor λ</text><text class="bs" x="584.0" y="301" text-anchor="middle">records the decision</text></g>
+<g class="node" data-node="decisions"><rect class="box" x="856" y="260" width="128" height="56" rx="8"/><text class="bt" x="920.0" y="284" text-anchor="middle">decisions table</text><text class="bs" x="920.0" y="301" text-anchor="middle">every allow / deny</text></g>
+<text class="lbl" x="785" y="117" text-anchor="middle">trusted facts: price · owner · budget · confirmed</text>
+<text class="lbl" x="324" y="190" text-anchor="end">result / deny</text>
+<text class="lbl" x="596" y="238" text-anchor="start">logged</text>
+<text class="lbl" x="407" y="118" text-anchor="start">tool call</text>
+</svg>

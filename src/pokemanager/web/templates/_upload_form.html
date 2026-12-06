@@ -1,0 +1,59 @@
+{# Shared by /add and /live. Set `next` to "live" to keep the whole flow (polling, Confirm) on the Live page. #}
+<form id="upload-form" class="panel" data-next="{{ next|default('') }}">
+  <p class="muted">Take a photo of the front and back. JPEG or PNG, up to 10 MB each.</p>
+  <div class="row">
+    <label>Front <input type="file" name="front" accept="image/jpeg,image/png" required></label>
+    <label>Back <input type="file" name="back" accept="image/jpeg,image/png" required></label>
+    <button class="btn" type="submit">Upload</button>
+  </div>
+  <p id="upload-error" class="bad" hidden></p>
+</form>
+<div id="status"></div>
+<script>
+(() => {
+  const form = document.getElementById("upload-form");
+  const err = document.getElementById("upload-error");
+  const MAX = 10 * 1024 * 1024;
+  const next = form.dataset.next || "";
+  // The Live page listens for these to light the photo pipeline as the upload travels.
+  const emit = (step, detail) => document.dispatchEvent(new CustomEvent("pm:upload", { detail: { step, ...detail } }));
+  async function post(target, blob, filename) {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(target.fields)) fd.append(k, v);
+    fd.append("file", blob, filename);
+    const r = await fetch(target.url, { method: "POST", body: fd });
+    if (!r.ok) throw new Error("Upload rejected (" + r.status + "). Check the file type and size.");
+    emit("s3", { name: filename });
+  }
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const front = form.front.files[0], back = form.back.files[0];
+    for (const f of [front, back]) {
+      if (!["image/jpeg", "image/png"].includes(f.type)) { err.textContent = f.name + " is not a JPEG or PNG."; err.hidden = false; return; }
+      if (f.size > MAX) { err.textContent = f.name + " is larger than 10 MB."; err.hidden = false; return; }
+    }
+    form.querySelector("button").disabled = true;
+    try {
+      emit("presign", {});
+      const r = await fetch("/uploads", { method: "POST", headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ front: front.type, back: back.type }) });
+      if (!r.ok) throw new Error("Could not start the upload (" + r.status + ").");
+      const { upload_id, posts } = await r.json();
+      emit("presigned", { upload_id });
+      await post(posts["front.jpg"], front, "front.jpg");
+      await post(posts["back.jpg"], back, "back.jpg");
+      await post(posts["manifest.json"], new Blob([JSON.stringify({ upload_id })], { type: "application/json" }), "manifest.json");
+      emit("uploaded", { upload_id });
+      const status = document.getElementById("status");
+      status.setAttribute("hx-get", "/uploads/" + upload_id + "/status" + (next ? "?next=" + encodeURIComponent(next) : ""));
+      status.setAttribute("hx-trigger", "load");
+      status.setAttribute("hx-swap", "innerHTML");
+      htmx.process(status);
+    } catch (ex) {
+      emit("error", { message: ex.message });
+      err.textContent = ex.message; err.hidden = false; form.querySelector("button").disabled = false;
+    }
+  });
+})();
+</script>

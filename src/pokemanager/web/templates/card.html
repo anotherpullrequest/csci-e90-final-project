@@ -5,7 +5,7 @@
 <div class="row" style="align-items:flex-start">
   <div class="panel" style="flex:0 1 340px">
     <div class="row">
-      {% if front %}<img src="{{ front }}" alt="Front" style="width:150px;border-radius:6px">{% endif %}
+      {% if front %}<img src="{{ front }}" alt="Front" style="width:150px;border-radius:6px" onerror="this.remove()">{% endif %}
       {% if back %}<img src="{{ back }}" alt="Back" style="width:150px;border-radius:6px">{% endif %}
     </div>
     <h1 style="margin-top:12px">{{ card.name if card else item.card_id }}</h1>
@@ -51,7 +51,7 @@
       {% else %}
       <form hx-post="/items/{{ item.item_id }}/grade" hx-swap="outerHTML">
         <button class="btn" type="submit">Submit for grading</button>
-        <span class="muted">Checked by the same policy as the assistant.</span>
+        <span class="muted">{% if est %}Checked by the same policy as the assistant.{% else %}Needs a grading check first: cards get one when they are added from photos, so the policy will refuse this card.{% endif %}</span>
       </form>
       {% endif %}
     </div>

@@ -22,6 +22,8 @@ TOOL_LABELS = {"get_inventory": "Checked your collection", "get_prices": "Looked
                "buy_listing": "Buy", "list_for_sale": "List for sale", "submit_grading": "Submit for grading",
                "return_order": "Return"}
 CONFIRM_LABEL = {"buy_listing": "purchase", "list_for_sale": "listing"}
+# Where a read tool's status line links to (the page the assistant just looked at).
+TOOL_PAGES = {"get_inventory": "/", "search_marketplace": "/marketplace", "get_orders": "/orders"}
 
 
 class DictStore:
@@ -110,6 +112,8 @@ def tool_html(e: dict) -> str:
         return f'<div class="tool deny">{label} — Denied: {html.escape(kebab(rule))}</div>'
     if status == "error":
         return f'<div class="tool err">{label} — didn\'t work</div>'
+    if tool in TOOL_PAGES:
+        return f'<div class="tool ok"><a href="{TOOL_PAGES[tool]}" target="_blank" rel="noopener">{label}</a></div>'
     return f'<div class="tool ok">{label}</div>'
 
 
@@ -137,6 +141,8 @@ async def stream(turn: str, request: Request, user: User = Depends(current_user)
                 if kind == "text":
                     yield _sse("text", json.dumps(e.get("text", "")))
                 elif kind == "tool":
+                    # As data first (the Live tab lights the Gateway lane from it), then as the chat fragment.
+                    yield _sse("tool", json.dumps({k: e.get(k) for k in ("tool", "status", "rule", "confirm")}))
                     yield _sse("html", tool_html(e))
                 elif kind == "done":
                     break

@@ -1,4 +1,7 @@
-"""Public Architecture tab: the AWS design diagram and what each service does in PokeManager."""
+"""Public Architecture tab: clickable AWS diagrams and what each service does in PokeManager."""
+import json
+from importlib.resources import files
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
@@ -8,12 +11,16 @@ from pokemanager.web.auth import optional_user
 
 router = APIRouter()
 
+# Drawer content for every clickable box, zone label, sequence participant and message:
+# {"zones": {...}, "icons": {...}, "details": {id: {zone, title, stack, what, r, kv, files, next}}}.
+DIAGRAM = json.loads(files("pokemanager.web").joinpath("architecture_details.json").read_text(encoding="utf-8"))
+
 SERVICES = [
     ("AI", ["Bedrock: Claude vision (identify, pre-grade) and reasoning",
             "AgentCore Runtime: the collection assistant (Strands)",
             "AgentCore Gateway: tools behind request and response interceptors",
             "AgentCore Policy: Cedar allow / deny on every tool call",
-            "Bedrock Knowledge Base: grading guide, when configured"]),
+            "Bedrock Knowledge Base: grading standards on S3 Vectors, Titan embeddings"]),
     ("Application", ["CloudFront, ALB, ECS Fargate: the FastAPI web app",
                      "Amazon Cognito: sign-in, collector and admin roles",
                      "Lambda, Step Functions, EventBridge: the photo pipeline",
@@ -26,7 +33,8 @@ SERVICES = [
 @router.get("/architecture", response_class=HTMLResponse)
 def architecture(request: Request, user: User | None = Depends(optional_user)):
     return request.app.state.templates.TemplateResponse(request, "architecture.html",
-                                                        {"user": user, "services": SERVICES, "rules": rule_rows()})
+                                                        {"user": user, "services": SERVICES, "rules": rule_rows(),
+                                                         "diagram": DIAGRAM})
 
 
 def rule_rows() -> list[tuple[str, str, str]]:

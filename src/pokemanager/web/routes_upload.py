@@ -59,21 +59,27 @@ async def create_upload(request: Request, user: User = Depends(current_user)):
     return {"upload_id": upload_id, "posts": posts}
 
 
+def _status_ctx(deps, upload, next_: str) -> dict:
+    """Template context for the status fragment. `next_ == "live"` keeps polling and Confirm on the Live page."""
+    best = deps.repos.catalog.get(upload.best_card_id) if upload.best_card_id else None
+    alternatives = [c for c in (deps.repos.catalog.get(i) for i in upload.alternative_ids) if c]
+    return {"upload": upload, "processing": upload.status in PROCESSING, "best": best, "alternatives": alternatives,
+            "next": next_}
+
+
 @router.get("/uploads/{upload_id}/status")
-def upload_status(upload_id: str, request: Request, user: User = Depends(current_user)):
+def upload_status(upload_id: str, request: Request, next: str = "", user: User = Depends(current_user)):
     deps = request.app.state.deps
     upload = _own_upload(deps, user, upload_id)
     if upload.status in PROCESSING and upload.created_at and time.time() - upload.created_at > STALE_AFTER_SECONDS:
         deps.repos.uploads.set_status(user.sub, upload_id, "failed", error=STALE_MESSAGE, unless=("confirmed", "ready"))
         upload = _own_upload(deps, user, upload_id)
-    best = deps.repos.catalog.get(upload.best_card_id) if upload.best_card_id else None
-    alternatives = [c for c in (deps.repos.catalog.get(i) for i in upload.alternative_ids) if c]
-    return _render(request, "upload_status.html", {
-        "upload": upload, "processing": upload.status in PROCESSING, "best": best, "alternatives": alternatives})
+    return _render(request, "upload_status.html", _status_ctx(deps, upload, next))
 
 
 @router.post("/uploads/{upload_id}/confirm")
-def confirm(upload_id: str, request: Request, card_id: str = Form(...), user: User = Depends(current_user)):
+def confirm(upload_id: str, request: Request, card_id: str = Form(...), next: str = Form(""),
+            user: User = Depends(current_user)):
     deps = request.app.state.deps
     upload = _own_upload(deps, user, upload_id)
     if upload.status not in ("ready", "failed"):
@@ -91,10 +97,13 @@ def confirm(upload_id: str, request: Request, card_id: str = Form(...), user: Us
         deps.repos.grading.put(user.sub, upload_id, est,
                                worth_it(est, prices, s.grading_fee_cents, s.shipping_cents) if prices else None)
     deps.repos.uploads.set_status(user.sub, upload_id, "confirmed")
+    if next == "live":  # stay on the Live page; the fragment links to the card
+        return _render(request, "upload_status.html", _status_ctx(deps, _own_upload(deps, user, upload_id), "live"))
     return RedirectResponse(f"/cards/{upload_id}", status_code=303)
 
 
 @router.get("/catalog/search")
-def catalog_search(request: Request, q: str = "", upload_id: str = "", user: User = Depends(current_user)):
+def catalog_search(request: Request, q: str = "", upload_id: str = "", next: str = "",
+                   user: User = Depends(current_user)):
     cards = request.app.state.deps.repos.catalog.search(q, limit=10)
-    return _render(request, "search_results.html", {"cards": cards, "upload_id": upload_id, "q": q})
+    return _render(request, "search_results.html", {"cards": cards, "upload_id": upload_id, "q": q, "next": next})

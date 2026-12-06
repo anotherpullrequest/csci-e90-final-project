@@ -1,4 +1,6 @@
 """FastAPI app factory. `asgi` is built lazily so importing this module needs no env vars."""
+import json
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -7,6 +9,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from pokemanager.config import Settings
+from pokemanager.web.history_cache import HistoryCache
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -30,12 +33,14 @@ def create_app(settings: Settings, deps) -> FastAPI:
         routes_chat,
         routes_collection,
         routes_home,
+        routes_live,
         routes_market,
         routes_upload,
     )
 
     app = FastAPI(title="PokeManager", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.deps = settings, deps
+    app.state.history = HistoryCache(deps.repos.price_history)
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["money"] = money
     templates.env.filters["datetime"] = lambda ts: datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d %H:%M")
@@ -57,6 +62,7 @@ def create_app(settings: Settings, deps) -> FastAPI:
     app.include_router(routes_admin_actions.router)
     app.include_router(routes_home.router)
     app.include_router(routes_architecture.router)
+    app.include_router(routes_live.router)
     app.include_router(routes_about.router)
     app.include_router(routes_market.router)
 
@@ -67,11 +73,25 @@ def create_app(settings: Settings, deps) -> FastAPI:
     return app
 
 
+def warm_history(app: FastAPI) -> threading.Thread:
+    """Read every owned card's price history once, off the request path, so the first chart isn't the slow one."""
+    def run():
+        try:
+            n = app.state.history.warm(app.state.deps.repos.inventory.all_card_ids())
+            print(json.dumps({"history_warm": n}))
+        except Exception as exc:  # noqa: BLE001 - warming is best effort; requests load what they need
+            print(json.dumps({"history_warm_failed": type(exc).__name__}))
+    t = threading.Thread(target=run, name="history-warm", daemon=True)
+    t.start()
+    return t
+
+
 def __getattr__(name: str):
     if name == "asgi":
         from pokemanager.pipeline.steps import Deps
 
         global asgi
         asgi = create_app(Settings.from_env(), Deps.from_env())
+        warm_history(asgi)
         return asgi
     raise AttributeError(name)

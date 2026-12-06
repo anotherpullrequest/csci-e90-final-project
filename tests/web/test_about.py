@@ -5,6 +5,7 @@ from pokemanager.web.auth import current_user, optional_user
 def test_about_public_with_sections(client_no_auth):
     r = client_no_auth.get("/about")
     assert r.status_code == 200
+    assert "Co-authored with Claude Code, mostly on Claude Opus 5.5" in r.text
     for heading in ("The project", "From proposal to PokeManager", "Architecture", "References", "How Claude was used"):
         assert heading in r.text
     assert 'href="/architecture"' in r.text

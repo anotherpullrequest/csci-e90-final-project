@@ -28,21 +28,6 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !body.hidden && panel.contains(document.activeElement)) { setOpen(false); toggle.focus(); }
   });
-  function stream(el) {
-    var url = el.getAttribute("data-stream"); el.removeAttribute("data-stream");
-    var text = document.createElement("div"); text.className = "bot-text"; var started = false;
-    var es = new EventSource(url);
-    function clearSpin() { if (!started) { el.innerHTML = ""; el.appendChild(text); started = true; } }
-    es.addEventListener("text", function (ev) { clearSpin(); text.textContent += JSON.parse(ev.data);
-      log.scrollTop = log.scrollHeight; });
-    es.addEventListener("html", function (ev) { clearSpin(); var d = document.createElement("div");
-      d.innerHTML = ev.data; el.appendChild(d); if (window.htmx) htmx.process(d); text = document.createElement("div");
-      text.className = "bot-text"; el.appendChild(text); log.scrollTop = log.scrollHeight; });
-    es.addEventListener("done", function () { clearSpin(); es.close(); });
-    es.onerror = function () { es.close(); if (!started) { el.textContent = "The assistant is unavailable right now"; } };
-  }
-  document.body.addEventListener("htmx:afterSwap", function () {
-    log.querySelectorAll("[data-stream]").forEach(stream);
-  });
+{% include "_chat_stream_js.html" %}
 })();
 </script>

@@ -63,6 +63,27 @@ def test_stream_renders_confirm_button(chat):
     assert "Confirm $150.00 purchase" in body and "Needs your confirmation" in body
 
 
+def test_read_tool_lines_link_to_their_pages(chat):
+    chat.use(FakeRuntime([{"type": "tool", "tool": "search_marketplace", "status": "allow", "rule": None,
+                           "confirm": None},
+                          {"type": "tool", "tool": "get_orders", "status": "allow", "rule": None, "confirm": None},
+                          {"type": "tool", "tool": "get_inventory", "status": "allow", "rule": None, "confirm": None},
+                          {"type": "tool", "tool": "buy_listing", "status": "allow", "rule": None, "confirm": None}]))
+    _, turn = start(chat)
+    body = chat.get(f"/chat/stream/{turn}").text
+    assert '<a href="/marketplace" target="_blank" rel="noopener">Searched the marketplace</a>' in body
+    assert '<a href="/orders" target="_blank" rel="noopener">Read your Shop orders</a>' in body
+    assert '<a href="/" target="_blank" rel="noopener">Checked your collection</a>' in body
+    assert '<div class="tool ok">Buy</div>' in body
+
+
+def test_chat_js_renders_markdown_and_links_ids(chat, seeded):
+    js = chat.get("/").text
+    assert "function renderMarkdown" in js and '"/marketplace?q=" + id + "#listing-" + id' in js
+    assert '"/orders#order-" + id' in js and "text.innerHTML = renderMarkdown(raw)" in js
+    assert "m.innerHTML = linkIds(escapeHtml(m.textContent))" in js
+
+
 def test_stream_runtime_error_message(chat):
     chat.use(FakeRuntime(fail=True))
     _, turn = start(chat)
@@ -140,3 +161,17 @@ def test_panel_has_close_button(chat, seeded):
     html = chat.get("/").text
     assert 'id="chat-close"' in html and 'aria-label="Close assistant"' in html
     assert "has-chat" in html
+
+
+def test_stream_emits_tool_event_as_json(chat):
+    chat.use(FakeRuntime([{"type": "tool", "tool": "buy_listing", "status": "deny", "rule": "over_budget",
+                           "confirm": None}]))
+    _, turn = start(chat)
+    body = chat.get(f"/chat/stream/{turn}").text
+    assert 'event: tool\ndata: {"tool": "buy_listing", "status": "deny", "rule": "over_budget", "confirm": null}' in body
+    assert body.index("event: tool") < body.index("event: html")
+
+
+def test_home_page_chat_panel_dispatches_live_events(client, seeded):
+    t = client.get("/").text
+    assert "pm:tool" in t and "pm:chat" in t and 'id="chat-toggle"' in t

@@ -15,8 +15,11 @@
     * { box-sizing:border-box; }
     body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
     header { background:var(--card); border-bottom:1px solid var(--line); }
-    nav { max-width:1040px; margin:0 auto; padding:12px 16px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+    nav { max-width:1200px; margin:0 auto; padding:12px 16px; display:flex; gap:14px; align-items:center; flex-wrap:nowrap; white-space:nowrap; }
+    nav > * { flex:none; }
     nav .brand { font-weight:700; color:var(--accent); text-decoration:none; margin-right:auto; }
+    nav .who { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }  /* the email gives way first; the row stays one line */
+    @media (max-width: 760px) { nav { flex-wrap:wrap; white-space:normal; } }
     nav a { color:var(--ink); text-decoration:none; }
     nav a.btn { color:var(--on-accent); }
     nav .who { color:var(--muted); font-size:13px; }
@@ -25,9 +28,18 @@
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:16px; }
     .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; text-decoration:none; color:inherit; }
     .tile img { width:100%; aspect-ratio:600/825; object-fit:cover; border-radius:6px; background:var(--line); }
+    .tile .ph { width:100%; aspect-ratio:600/825; border-radius:6px; background:var(--line); display:grid; place-items:center; color:var(--muted); font-size:13px; }
     .tile .name { font-weight:600; margin-top:6px; }
     .muted { color:var(--muted); font-size:13px; }
     .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .panel:target { outline:2px solid var(--accent); outline-offset:2px; }
+    .msg.bot a, .tool a { color:var(--accent); } .msg.me a { color:inherit; }
+    .msg.bot .bot-text { white-space:normal; }
+    .bot-text p, .bot-text ul, .bot-text ol, .bot-text .md-table { margin:0 0 6px; } .bot-text > :last-child { margin-bottom:0; }
+    .bot-text ul, .bot-text ol { padding-left:18px; } .bot-text .md-h { font-weight:700; }
+    .bot-text code { font-family:ui-monospace, Menlo, monospace; font-size:.9em; padding:0 4px; border-radius:4px; background:color-mix(in srgb, var(--line) 40%, transparent); }
+    .bot-text .md-table { overflow-x:auto; } .bot-text table { width:auto; font-size:.85em; } .bot-text th, .bot-text td { padding:3px 6px; white-space:nowrap; }
+    .bot-text hr { border:0; border-top:1px solid var(--line); margin:6px 0; }
     .btn { display:inline-block; background:var(--accent); color:var(--on-accent); border:0; border-radius:8px; padding:8px 14px; font:inherit; cursor:pointer; text-decoration:none; }
     .btn.secondary { background:var(--card); color:var(--ink); border:1px solid var(--line); }
     .btn[disabled] { opacity:.5; cursor:not-allowed; }
@@ -54,7 +66,7 @@
     .msg.me { align-self:flex-end; background:var(--accent); color:var(--on-accent); }
     .msg.bot { align-self:flex-start; border:1px solid var(--line); }
     .tool { font-size:.85em; color:var(--muted); margin:4px 0; }
-    .tool.deny { color:var(--bad); } .tool.needs { color:var(--text, inherit); } .tool.needs form { margin-top:6px; }
+    .tool.deny { color:var(--bad); } .tool.deny .rule { font-family:ui-monospace, Menlo, monospace; font-size:.85em; opacity:.8; } .tool.needs { color:var(--text, inherit); } .tool.needs form { margin-top:6px; }
     .chat-form { display:flex; gap:6px; padding:10px; border-top:1px solid var(--line); }
     .chat-form input { flex:1; min-width:0; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:inherit; font:inherit; }
     @media (max-width: 600px) { .chat { right:8px; left:8px; bottom:8px; } .chat-body { width:100%; } }
@@ -135,7 +147,7 @@
   <a class="brand" href="/">PokeManager</a>
   {% if user and user.role == "admin" %}<a href="/admin">Activity</a><a href="/admin/approvals">Approvals{% set n = pending_count() %}{% if n %} <span class="count">{{ n }}</span>{% endif %}</a><a href="/admin/orders">Orders</a><a href="/admin/usage">Usage</a><a href="/architecture">Architecture</a><a href="/about">About</a>
   <span class="who">{{ user.email }} · admin</span><a href="/logout">Sign out</a>
-  {% elif user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/marketplace">Marketplace</a><a href="/orders">Orders</a><a href="/news">News</a><a href="/architecture">Architecture</a><a href="/about">About</a>
+  {% elif user %}<a href="/">Collection</a><a href="/add">Add card</a><a href="/marketplace">Marketplace</a><a href="/orders">Orders</a><a href="/news">News</a><a href="/live">Live</a><a href="/architecture">Architecture</a><a href="/about">About</a>
   <span class="who">{{ user.email }}</span><a href="/logout">Sign out</a>
   {% else %}<a href="/architecture">Architecture</a><a href="/about">About</a><details class="signin" id="signin">
     <summary class="btn">Sign in</summary>
@@ -151,7 +163,6 @@
   <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Color theme">Theme: Auto</button>
 </nav></header>
 <script>
-}
 (function () {
   var d = document.getElementById("signin");
   if (!d) return;
@@ -175,6 +186,6 @@
 })();
 </script>
 <main>{% block content %}{% endblock %}</main>
-{% if user and user.role != "admin" %}{% include "_chat.html" %}{% endif %}
+{% if user and user.role != "admin" and not hide_chat %}{% include "_chat.html" %}{% endif %}
 </body>
 </html>

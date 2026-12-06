@@ -82,7 +82,7 @@ CloudWatch Logs (metadata-only decision events) ──► Governance dashboard
                                                     (FastAPI on ECS Fargate, ALB + Cognito login)
 ```
 
-The existing diagram `diagrams/phase1-architecture.png` needs two updates: a request interceptor box before the policy engine, and a `web_search` tool with its S3/CloudFront pages.
+The existing diagram `proposal/diagrams/phase1-architecture.png` needs two updates: a request interceptor box before the policy engine, and a `web_search` tool with its S3/CloudFront pages.
 
 ### 5.1 Identity
 - One Cognito user pool, with groups `customer` and `staff`. A pre-token-generation Lambda adds a `role` claim, and the Cedar policies read it.

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Live · PokeManager{% endblock %}
+{% block content %}
+<style>
+  main:has(.live) { max-width:1440px; }  /* the diagram needs the room; other pages keep 1040px */
+  .live { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+  .live .left { flex:1 1 340px; max-width:420px; display:flex; flex-direction:column; gap:14px; }
+  .live .right { flex:999 1 560px; min-width:0; display:flex; flex-direction:column; gap:16px; }
+  .live .tabs { display:flex; border-bottom:1px solid var(--line); margin:0 -16px 12px; padding:0 8px; }
+  .live .tab { background:none; border:0; border-bottom:2px solid transparent; padding:10px 14px; font:inherit; color:var(--muted); cursor:pointer; min-height:44px; }
+  .live .tab.sel { color:var(--accent); border-bottom-color:var(--accent); }
+  .live .diagram { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .live .lane { display:block; width:100%; min-width:860px; height:auto; color:var(--muted); font-family:inherit; }
+  .live .lane[hidden] { display:none; }
+  .live .zone-ai { fill:color-mix(in srgb, #e0a53a 14%, var(--card)); } .live .zone-agent { fill:color-mix(in srgb, #2bb08a 14%, var(--card)); }
+  .live .zl { font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; fill:var(--muted); }
+  .live .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; transition:stroke .25s, fill .25s, filter .25s; }
+  .live .bt { font:600 12px system-ui, sans-serif; fill:var(--ink); } .live .bs { font:10.5px system-ui, sans-serif; fill:var(--muted); }
+  .live .lbl { font:11px system-ui, sans-serif; fill:var(--muted); }
+  .live .edge { fill:none; stroke:currentColor; stroke-width:1.4; } .live .edge-dash { fill:none; stroke:currentColor; stroke-width:1.4; stroke-dasharray:5 4; }
+  .live .mk { fill:currentColor; }
+  .live .node.on .box, .live .node.est .box { stroke:var(--accent); stroke-width:2.2; fill:color-mix(in srgb, var(--accent) 22%, var(--card)); filter:drop-shadow(0 0 7px var(--accent)); }
+  .live .node.done .box { stroke:var(--accent); fill:color-mix(in srgb, var(--accent) 10%, var(--card)); }
+  .live .node.allow .box { stroke:var(--good); stroke-width:2.2; fill:color-mix(in srgb, var(--good) 22%, var(--card)); filter:drop-shadow(0 0 7px var(--good)); }
+  .live .node.deny .box { stroke:var(--bad); stroke-width:2.2; fill:color-mix(in srgb, var(--bad) 22%, var(--card)); filter:drop-shadow(0 0 7px var(--bad)); }
+  .live .est-tag { display:none; } .live .node.est .est-tag { display:block; }
+  .live .est-tag rect { fill:var(--accent); } .live .est-tag text { font:600 9.5px ui-monospace, Menlo, monospace; fill:var(--on-accent); }
+  .live .below { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .live .below > .panel { flex:1 1 320px; min-width:0; margin:0; }
+  .live .history { display:flex; flex-direction:column; gap:8px; }
+  .live .trace { min-height:180px; }
+  .live .history h3, .live .trace h3 { margin:0 0 4px; font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .live .hx { display:flex; gap:12px; align-items:center; width:100%; text-align:left; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+  .live button.hx:hover, .live button.hx.sel { border-color:var(--accent); }
+  .live div.hx { cursor:default; }
+  .live .hx .when { flex:none; width:96px; color:var(--muted); font-size:12px; }
+  .live .hx .what { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; font-size:14px; } .live .hx .what .muted { font-size:12px; }
+  .live .pill { flex:none; font:600 11px ui-monospace, Menlo, monospace; padding:2px 8px; border-radius:10px; letter-spacing:.04em; display:inline-flex; gap:6px; align-items:center; }
+  .live .pill.ok, .live .pill.allow { background:color-mix(in srgb, var(--good) 20%, transparent); color:var(--good); }
+  .live .pill.deny { background:color-mix(in srgb, var(--bad) 20%, transparent); color:var(--bad); }
+  .live .pill.run, .live .pill.muted { background:color-mix(in srgb, var(--accent) 15%, transparent); color:var(--accent); }
+  .live .trace ol { margin:0; padding:0; list-style:none; font:12px/1.5 ui-monospace, Menlo, monospace; }
+  .live .trace li { display:flex; gap:12px; } .live .trace li .t { color:var(--muted); width:48px; flex:none; }
+  .live .trace li.est { color:var(--accent); } .live .trace li.allow { color:var(--good); } .live .trace li.deny { color:var(--bad); }
+  .live .chat-inline .chat-log { max-height:360px; min-height:140px; } .live .chat-inline .chat-head { padding:0 0 8px; }
+  .live .lede { color:var(--muted); margin:0; }
+  .live .how { margin:0; }
+  .live .how h3 { margin:0 0 8px; font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .live .how ul { margin:0; padding-left:18px; font-size:13px; line-height:1.45; color:var(--muted); }
+  .live .how li { margin-bottom:8px; } .live .how li:last-child { margin-bottom:0; } .live .how strong { color:var(--ink); }
+  .live .how .dot { display:inline-block; width:10px; height:10px; border-radius:50%; vertical-align:middle; margin:0 4px 2px 0; border:1px solid var(--line); }
+  .live .how .dot.on { background:var(--accent); border-color:var(--accent); box-shadow:0 0 6px var(--accent); }
+  .live .how .dot.done { background:color-mix(in srgb, var(--accent) 30%, var(--card)); border-color:var(--accent); }
+  .live .how .dot.allow { background:var(--good); border-color:var(--good); } .live .how .dot.deny { background:var(--bad); border-color:var(--bad); }
+</style>
+<div class="live">
+  <div class="left">
+    <div>
+      <h1 style="margin:0 0 6px">Live trace</h1>
+      <p class="lede">Use the app here. On the right, the architecture for what you are doing lights up service by service as your request travels. Boxes tagged <em>est.</em> have no live signal and are timed from the previous hop.</p>
+    </div>
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab sel" role="tab" aria-selected="true" data-tab="photo">Add card</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="chat">Assistant</button>
+      </div>
+      <section id="pane-photo">{% include "_upload_form.html" %}</section>
+      <section id="pane-chat" hidden>{% include "_chat_inline.html" %}</section>
+    </div>
+    <div class="panel how" id="how">
+      <h3>How the trace works</h3>
+      <ul>
+        <li><strong>Real signals light the boxes.</strong> The upload script reports each step it takes (presigned
+          URL, each file to S3, done), the status poll reports identifying, grading and ready, and the chat stream
+          reports every tool call with the policy decision the Gateway returned. Each one lights its box the moment
+          it arrives.</li>
+        <li><strong>Estimated hops are marked.</strong> Services that never talk to the browser, such as EventBridge,
+          Step Functions and the interceptor's fact lookups, light 300 ms after the previous real signal and carry an
+          <em>est.</em> tag. The step log says <em>(est.)</em> too. Nothing estimated is shown as live.</li>
+        <li><strong>Colours.</strong> <span class="dot on"></span>in progress · <span class="dot done"></span>done ·
+          <span class="dot allow"></span>Cedar allowed · <span class="dot deny"></span>denied or failed.</li>
+        <li><strong>What it did.</strong> The log on the right lists every hop with its time since the request started.
+          The one-line summary comes from the server's record of the transaction.</li>
+        <li><strong>History and replay.</strong> Every upload and every Gateway decision is stored, so the list refreshes
+          every 5 seconds and a click replays a transaction's path from its stored steps, with no new request. Admin
+          reviews are listed but not replayable, because no Gateway call happened.</li>
+        <li><strong>Confirm is yours, not the agent's.</strong> Clicking Confirm in the chat is a web-app call with
+          your own token. The lane shows it re-entering the Gateway and the policy allowing it.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="right">
+    <div class="diagram">{% include "_live_lanes.html" %}</div>
+    <div class="below">
+      {% include "_live_history.html" %}
+      <div class="panel trace" id="trace">
+        <h3 id="trace-title">What it did</h3>
+        <p id="trace-did" class="muted">Upload a card, send the assistant a message, or click a transaction to replay it.</p>
+        <ol id="trace-log"></ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% include "_live_js.html" %}
+{% endblock %}

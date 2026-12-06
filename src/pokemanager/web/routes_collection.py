@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
 from pokemanager.models import User
-from pokemanager.web.collection_view import collection_view, filter_options
+from pokemanager.web.collection_view import collection_view, filter_options, scope_items
 from pokemanager.web.auth import current_user, optional_user
 
 router = APIRouter()
@@ -26,10 +26,11 @@ def tile_image(url: str | None) -> str | None:
 @router.get("/")
 def collection(request: Request, user: User | None = Depends(optional_user),
                filter_: str = Query("", alias="filter"), set_: str = Query("", alias="set"), series: str = "",
-               missing: str = ""):
+               missing: str = "", sort: str = ""):
     """Public landing page when signed out; the user's collection when signed in.
 
-    Filters: `filter=set:<id>|series:<id>` (from the select) or plain `set=` / `series=`; `missing=1`."""
+    Filters: `filter=set:<id>|series:<id>` (from the select) or plain `set=` / `series=`; `missing=1`;
+    `sort=number|value|rarity` orders the tiles inside each set."""
     if user is None:
         from pokemanager.web.routes_home import render_home
         return render_home(request, None)
@@ -42,7 +43,7 @@ def collection(request: Request, user: User | None = Depends(optional_user),
     items = deps.repos.inventory.list(user.sub)
     cards = deps.repos.catalog.all_cards() if items else []
     prices = deps.repos.prices.get_many({i.card_id for i in items}) if items else {}
-    view = collection_view(items, cards, prices, set_id or None, series_id or None, missing == "1")
+    view = collection_view(items, cards, prices, set_id or None, series_id or None, missing == "1", sort or "number")
     for group in view["groups"]:
         for s in group["sets"]:
             for t in s["tiles"]:
@@ -59,9 +60,12 @@ def collection(request: Request, user: User | None = Depends(optional_user),
     total = sum(p.raw_cents for i in items if (p := prices.get(i.card_id)))
     selected = (f"set:{view['selected_set']}" if view["selected_set"]
                 else f"series:{view['selected_series']}" if view["selected_series"] else "")
+    scoped, scope = scope_items(items, {c.card_id: c for c in cards}, selected)
+    chart_total = sum(p.raw_cents for i in scoped if (p := prices.get(i.card_id)))
     return request.app.state.templates.TemplateResponse(request, "collection.html", {
         "user": user, "has_items": bool(items), "total_cents": total, "view": view,
-        "options": filter_options(cards, items), "selected": selected})
+        "options": filter_options(cards, items), "selected": selected,
+        "chart_total": chart_total, "chart_scope": scope})
 
 
 @router.get("/cards/{item_id}")

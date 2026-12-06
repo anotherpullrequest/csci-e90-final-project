@@ -5,7 +5,9 @@ from datetime import date, timedelta
 from pokemanager.models import CardHistory, CatalogCard, InventoryItem
 
 RANGES: dict[str, int | None] = {"1W": 7, "1M": 30, "3M": 90, "1Y": 365, "All": None}
-SUMMARY_KEYS = ("start_cents", "end_cents", "change_cents", "change_pct", "day_change_cents", "day_change_pct")
+SUMMARY_KEYS = ("start_cents", "end_cents", "change_cents", "change_pct", "day_change_cents", "day_change_pct",
+                "added_cents", "total_change_cents", "total_change_pct", "day_total_change_cents",
+                "day_total_change_pct")
 
 
 def range_start(key: str, end: date, earliest: date | None) -> date:
@@ -72,8 +74,10 @@ def _pct(change: int, base: int | None) -> float | None:
 
 
 def summarize(series: list[tuple[date, int | None]], contributions: dict[date, int] | None = None) -> dict:
-    """Start and end are the first and last known values. Changes are market moves only: the value of cards
-    added along the way (`contributions`) is subtracted, and percentages are over what was held plus added."""
+    """Start and end are the first and last known values. `total_change_*` is the plain move of the line, which
+    counts cards added along the way (`contributions`, summed as `added_cents`). `change_*` and `day_change_*`
+    are market moves only: the value of cards added is subtracted, and percentages are over what was held plus
+    added. The chart headline follows the total so it agrees with the line; the market move is shown apart."""
     known = [(d, v) for d, v in series if v is not None]
     if not known:
         return dict.fromkeys(SUMMARY_KEYS)
@@ -81,14 +85,17 @@ def summarize(series: list[tuple[date, int | None]], contributions: dict[date, i
     (first_day, start), (last_day, end) = known[0], known[-1]
     added = sum(c for d, c in contributions.items() if first_day < d <= last_day)
     change = end - start - added
-    day_change = day_pct = None
+    day_change = day_pct = day_total = day_total_pct = None
     if len(known) > 1:
         prev_day, prev = known[-2]
         added_today = sum(c for d, c in contributions.items() if prev_day < d <= last_day)
         day_change = end - prev - added_today
         day_pct = _pct(day_change, prev + added_today)
+        day_total, day_total_pct = end - prev, _pct(end - prev, prev)
     return {"start_cents": start, "end_cents": end, "change_cents": change, "change_pct": _pct(change, start + added),
-            "day_change_cents": day_change, "day_change_pct": day_pct}
+            "day_change_cents": day_change, "day_change_pct": day_pct, "added_cents": added,
+            "total_change_cents": end - start, "total_change_pct": _pct(end - start, start),
+            "day_total_change_cents": day_total, "day_total_change_pct": day_total_pct}
 
 
 def set_progress(items: list[InventoryItem], cards: list[CatalogCard]) -> list[dict]:

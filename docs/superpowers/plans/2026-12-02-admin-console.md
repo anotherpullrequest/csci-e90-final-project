@@ -265,7 +265,7 @@ Also add a public Architecture tab.
 ### Task 6: Architecture tab
 
 **Files:**
-- Create: `src/pokemanager/web/static/architecture.svg`, copied from `diagrams/compact-architecture.svg`.
+- Create: `src/pokemanager/web/static/architecture.svg`, copied from `proposal/diagrams/compact-architecture.svg`.
 - Create: `src/pokemanager/web/routes_architecture.py` (`GET /architecture`, public, uses `optional_user`).
 - Create: `src/pokemanager/web/templates/architecture.html`.
 - Modify: `app.py`. Mount `/static` with `StaticFiles` if it isn't mounted already, and include the router.

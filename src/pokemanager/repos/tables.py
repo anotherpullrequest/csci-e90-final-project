@@ -1,10 +1,15 @@
 """DynamoDB repositories. Every per-user table is keyed by user_sub so lookups can't cross users."""
+from __future__ import annotations
+
 import secrets
+import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from decimal import Decimal
 from types import SimpleNamespace
 
+import boto3
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
@@ -77,16 +82,45 @@ def _scan_all(table, **kwargs) -> list[dict]:
     return items
 
 
-def _batch_get(resource, table_name: str, key: str, ids) -> list[dict]:
-    """BatchGetItem in chunks of 100, retrying UnprocessedKeys."""
-    ids, items = list(dict.fromkeys(ids)), []
-    for i in range(0, len(ids), 100):
-        request = {table_name: {"Keys": [{key: v} for v in ids[i:i + 100]]}}
+def _chunked_batch_get(client, table_name: str, key: str, ids, wrap) -> list[dict]:
+    """BatchGetItem in chunks of 100, chunks in parallel, retrying UnprocessedKeys. `wrap` builds a key value."""
+    ids = list(dict.fromkeys(ids))
+    chunks = [ids[i:i + 100] for i in range(0, len(ids), 100)]
+
+    def fetch(chunk: list[str]) -> list[dict]:
+        items, request = [], {table_name: {"Keys": [{key: wrap(v)} for v in chunk]}}
         while request:
-            resp = resource.batch_get_item(RequestItems=request)
+            resp = client.batch_get_item(RequestItems=request)
             items += resp["Responses"].get(table_name, [])
             request = resp.get("UnprocessedKeys") or None
-    return items
+        return items
+
+    if len(chunks) < 2:
+        return fetch(chunks[0]) if chunks else []
+    with ThreadPoolExecutor(min(8, len(chunks))) as pool:
+        return [item for items in pool.map(fetch, chunks) for item in items]
+
+
+def _batch_get(resource, table_name: str, key: str, ids) -> list[dict]:
+    """Items as the resource API gives them (numbers as Decimal); the resource's client converts both ways."""
+    return _chunked_batch_get(resource.meta.client, table_name, key, ids, lambda v: v)
+
+
+def _batch_get_raw(resource, table_name: str, key: str, ids) -> list[dict]:
+    """Items in DynamoDB JSON ({"N": "123"}), read with a plain client, for callers that parse them themselves."""
+    return _chunked_batch_get(_raw_client(resource), table_name, key, ids, lambda v: {"S": v})
+
+
+_RAW_CLIENTS: dict[int, object] = {}
+
+
+def _raw_client(resource):
+    """A client on the resource's region and endpoint without its attribute-value transformations."""
+    hl = resource.meta.client
+    if id(resource) not in _RAW_CLIENTS:
+        _RAW_CLIENTS[id(resource)] = boto3.client("dynamodb", region_name=hl.meta.region_name,
+                                                  endpoint_url=hl.meta.endpoint_url, config=hl.meta.config)
+    return _RAW_CLIENTS[id(resource)]
 
 
 def _query_all(table, **kwargs) -> list[dict]:
@@ -107,7 +141,8 @@ class _Repo:
 def _card(d: dict) -> CatalogCard:
     d = from_ddb(d)
     return CatalogCard(d["card_id"], d["name"], d["set_id"], d["set_name"], d["local_id"], int(d["set_card_count"]),
-                       d.get("image_url"), d.get("series_id"), d.get("series_name"), d.get("release_date"))
+                       d.get("image_url"), d.get("series_id"), d.get("series_name"), d.get("release_date"),
+                       d.get("rarity"))
 
 
 class CatalogRepo(_Repo):
@@ -120,12 +155,21 @@ class CatalogRepo(_Repo):
         item = self.table.get_item(Key={"card_id": card_id}).get("Item")
         return _card(item) if item else None
 
+    def get_many(self, card_ids) -> dict[str, CatalogCard]:
+        ids = sorted(set(card_ids))
+        return {d["card_id"]: _card(d) for d in _batch_get(self.resource, self.table.name, "card_id", ids)} if ids else {}
+
     def by_local_id(self, local_id: str) -> list[CatalogCard]:
         return [_card(i) for i in _query_all(self.table, IndexName="by_local_id",
                                              KeyConditionExpression=Key("local_id").eq(local_id))]
 
     def all_cards(self) -> list[CatalogCard]:
         return sorted((_card(i) for i in _scan_all(self.table)), key=lambda c: c.card_id)
+
+    def set_rarity(self, card_id: str, rarity: str) -> None:
+        """Only the rarity; the row must exist (cards come from the seed, rarity from the daily refresh)."""
+        self.table.update_item(Key={"card_id": card_id}, UpdateExpression="SET rarity = :r",
+                               ConditionExpression="attribute_exists(card_id)", ExpressionAttributeValues={":r": rarity})
 
     def search(self, q: str, limit: int = 10) -> list[CatalogCard]:
         needle = (q or "").strip().casefold()
@@ -169,6 +213,19 @@ def _history(item: dict) -> CardHistory:
                        d.get("variant"))
 
 
+def _cents(n: str) -> int:
+    return int(n) if n.isdigit() else int(float(n))
+
+
+def _history_raw(item: dict) -> CardHistory:
+    """Parse a DynamoDB-JSON history row without going through Decimal: a chart reads hundreds of rows with
+    hundreds of points each, and Decimal parsing dominated the request. Date keys are interned since every
+    card repeats the same ones."""
+    points = {sys.intern(d): _cents(v["N"]) for d, v in item.get("points", {}).get("M", {}).items()}
+    return CardHistory(item["card_id"]["S"], points, item.get("sample_until", {}).get("S"),
+                       item.get("variant", {}).get("S"))
+
+
 class FrontPageRepo(_Repo):
     """Daily front-page content: one row per kind (news, drops, shops#boston) with its items and fetch time."""
 
@@ -188,7 +245,8 @@ class PriceHistoryRepo(_Repo):
         return _history(item) if item else None
 
     def get_many(self, card_ids) -> dict[str, CardHistory]:
-        return {h.card_id: h for h in map(_history, _batch_get(self.resource, self.table.name, "card_id", card_ids))}
+        rows = _batch_get_raw(self.resource, self.table.name, "card_id", card_ids)
+        return {h.card_id: h for h in map(_history_raw, rows)}
 
     def put_point(self, card_id: str, day: str, cents: int, variant: str | None = None) -> None:
         """Set one date. DynamoDB can't SET points.<d> before `points` exists, so create the map if needed."""
@@ -224,6 +282,12 @@ class PriceHistoryRepo(_Repo):
         self.table.put_item(Item=to_ddb(item))
 
 
+def _to_upload(d: dict) -> Upload:
+    ident = IdentifyResult(**d["identify"]) if d.get("identify") else None
+    return Upload(d["user_sub"], d["upload_id"], d["status"], ident, d.get("best_card_id"),
+                  list(d.get("alternative_ids", [])), d.get("error"), d.get("created_at"))
+
+
 class UploadsRepo(_Repo):
     def create(self, user_sub: str, upload_id: str) -> Upload:
         now = int(time.time())
@@ -234,12 +298,12 @@ class UploadsRepo(_Repo):
 
     def get(self, user_sub: str, upload_id: str) -> Upload | None:
         item = self.table.get_item(Key={"user_sub": user_sub, "upload_id": upload_id}).get("Item")
-        if not item:
-            return None
-        d = from_ddb(item)
-        ident = IdentifyResult(**d["identify"]) if d.get("identify") else None
-        return Upload(d["user_sub"], d["upload_id"], d["status"], ident, d.get("best_card_id"),
-                      list(d.get("alternative_ids", [])), d.get("error"), d.get("created_at"))
+        return _to_upload(from_ddb(item)) if item else None
+
+    def list(self, user_sub: str) -> list[Upload]:
+        """Every upload of one user, newest first (for the Live tab's history)."""
+        rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
+        return sorted((_to_upload(from_ddb(r)) for r in rows), key=lambda u: u.created_at or 0, reverse=True)
 
     def set_status(self, user_sub: str, upload_id: str, status: str, error: str | None = None,
                    unless: tuple[str, ...] = ()) -> bool:
@@ -289,6 +353,10 @@ class InventoryRepo(_Repo):
     def list(self, user_sub: str) -> list[InventoryItem]:
         rows = _query_all(self.table, KeyConditionExpression=Key("user_sub").eq(user_sub))
         return sorted((InventoryItem(**from_ddb(r)) for r in rows), key=lambda i: i.added_at)
+
+    def all_card_ids(self) -> set[str]:
+        """Every card anyone owns (one scan, card_id only): what the value charts will ask for."""
+        return {d["card_id"] for d in _scan_all(self.table, ProjectionExpression="card_id")}
 
 
 def _estimate(d: dict) -> GradeEstimate:

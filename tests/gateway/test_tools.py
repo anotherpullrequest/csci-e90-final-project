@@ -131,6 +131,24 @@ def test_get_inventory_lists_grading_checks(env):
                                     "worth_it": True}]
 
 
+def test_get_inventory_lists_every_owned_card_id(env):
+    for i in range(60):
+        env.catalog.put_many([CatalogCard(f"x{i}", f"Card {i}", "sv01", "Scarlet & Violet", str(i), 198, None)])
+        env.prices.put(CardPrices(f"x{i}", 100 + i, {}))
+        env.inventory.add(InventoryItem("frank", f"fx{i}", f"x{i}", None, None, "2026-11-01"))
+    r = call("get_inventory", {"user_sub": "frank"})
+    assert r["count"] == 61 and len(r["items"]) == 50
+    assert len(r["owned_card_ids"]) == 61 and "x0" in r["owned_card_ids"] and "c2" in r["owned_card_ids"]
+    assert "c1" not in r["owned_card_ids"]  # bob's card
+
+
+def test_search_marketplace_flags_cards_the_user_owns(env):
+    env.listings.put({"listing_id": "L2", "card_id": "c2", "price_cents": 24000, "seller_verified": True})
+    rows = {l["listing_id"]: l["owned"] for l in call("search_marketplace", {"user_sub": "frank"})["listings"]}
+    assert rows == {"L1": False, "L2": True}
+    assert call("search_marketplace", {})["listings"][0]["owned"] is False
+
+
 def test_search_marketplace_matches_listing_id_and_returns_more(env):
     for i in range(30):
         env.listings.put({"listing_id": f"L-{i:03d}", "card_id": "c1", "price_cents": 100 + i, "seller_verified": True})

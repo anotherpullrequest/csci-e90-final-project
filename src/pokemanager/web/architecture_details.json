@@ -1,0 +1,1950 @@
+{
+ "zones": {
+  "web": {
+   "label": "Web · ECS Fargate",
+   "color": "var(--z-web)"
+  },
+  "agent": {
+   "label": "Amazon Bedrock AgentCore",
+   "color": "var(--z-agent)"
+  },
+  "gw": {
+   "label": "AgentCore Gateway",
+   "color": "var(--z-agent)"
+  },
+  "pipe": {
+   "label": "Photo pipeline · daily jobs",
+   "color": "var(--z-ai)"
+  },
+  "data": {
+   "label": "Data & audit",
+   "color": "var(--z-data)"
+  },
+  "edge": {
+   "label": "Outside AWS",
+   "color": "var(--a-bg)"
+  },
+  "seq": {
+   "label": "Governed purchase",
+   "color": "var(--a-accent-soft)"
+  }
+ },
+ "icons": {
+  "cf": "CF",
+  "elb": "ALB",
+  "ecs": "ECS",
+  "cog": "COG",
+  "bed": "BR",
+  "ac": "AC",
+  "lam": "λ",
+  "s3": "S3",
+  "eb": "EB",
+  "sfn": "SFN",
+  "ddb": "DDB",
+  "cw": "CW",
+  "sm": "SM",
+  "ssm": "SSM",
+  "iam": "IAM",
+  "vpc": "VPC",
+  "none": "—",
+  "ecr": "ECR",
+  "cfn": "CFN",
+  "bud": "$"
+ },
+ "details": {
+  "z-web": {
+   "zone": "web",
+   "title": "Web zone",
+   "stack": "PokeManagerWeb stack",
+   "what": "Everything a browser talks to. CloudFront fronts an Application Load Balancer that only accepts traffic from CloudFront's origin-facing IP ranges, and the FastAPI app runs as one Fargate task.",
+   "r": [
+    [
+     "vpc",
+     "Amazon VPC",
+     "2 AZs, public subnets only, no NAT gateway",
+     "Vpc"
+    ],
+    [
+     "ecs",
+     "Amazon ECS on Fargate",
+     "ARM64 cluster, 1 task, deployment circuit breaker with rollback",
+     "Cluster · Service"
+    ],
+    [
+     "cf",
+     "Amazon CloudFront",
+     "Distribution over the ALB, caching disabled",
+     "Site"
+    ],
+    [
+     "sm",
+     "AWS Secrets Manager",
+     "48-char session signing key injected as SESSION_SECRET",
+     "SessionSecret"
+    ],
+    [
+     "cog",
+     "Amazon Cognito",
+     "Hosted-UI domain and the app client shared with AgentCore",
+     "Domain · WebClient"
+    ]
+   ],
+   "files": [
+    "infra/stacks/web.py",
+    "docker/web.Dockerfile"
+   ],
+   "next": [
+    "cloudfront",
+    "alb",
+    "web",
+    "cognito"
+   ]
+  },
+  "z-agent": {
+   "zone": "agent",
+   "title": "Amazon Bedrock AgentCore",
+   "stack": "PokeManagerAgent stack",
+   "what": "The managed agent platform. The Runtime hosts the Strands assistant; the Gateway exposes tools over MCP, runs the interceptors and asks the Policy engine before every call.",
+   "r": [
+    [
+     "ac",
+     "AgentCore Runtime",
+     "Container agent, JWT auth via Cognito, tracing on",
+     "Assistant"
+    ],
+    [
+     "ac",
+     "AgentCore Gateway",
+     "MCP gateway, Cognito JWT authorizer, 4 Lambda targets",
+     "Gateway"
+    ],
+    [
+     "ac",
+     "AgentCore Policy",
+     "Cedar policy engine in ENFORCE mode, 16 policies",
+     "PolicyEngine · Policy_*"
+    ],
+    [
+     "lam",
+     "AWS Lambda",
+     "5 container functions: interceptor + 4 tool targets",
+     "Interceptor · *Tools"
+    ],
+    [
+     "ssm",
+     "SSM Parameter Store",
+     "/pokemanager/gateway_url and /pokemanager/runtime_arn, read by the web app at start",
+     "GatewayUrlParam · RuntimeArnParam"
+    ]
+   ],
+   "files": [
+    "infra/stacks/agent.py",
+    "agent/app.py",
+    "src/pokemanager/gateway/"
+   ],
+   "next": [
+    "runtime",
+    "req",
+    "cedar",
+    "tools",
+    "resp"
+   ]
+  },
+  "z-gw": {
+   "zone": "gw",
+   "title": "Gateway",
+   "stack": "PokeManagerAgent stack",
+   "what": "The governed path. Order of operations on every tool call: JWT check → request interceptor → Cedar → tool Lambda → response interceptor. The dashed border marks what runs inside the Gateway service itself.",
+   "r": [
+    [
+     "ac",
+     "AgentCore Gateway",
+     "gateway_name pokemanager-gateway; custom JWT authorizer on the Cognito discovery URL; allowed client = the web app client",
+     "Gateway"
+    ],
+    [
+     "iam",
+     "IAM",
+     "Gateway role may AuthorizeAction / PartiallyAuthorizeActions on the policy engine and invoke the interceptor",
+     "gateway.role"
+    ]
+   ],
+   "files": [
+    "infra/stacks/agent.py"
+   ],
+   "next": [
+    "req",
+    "cedar",
+    "tools",
+    "resp"
+   ]
+  },
+  "z-pipe": {
+   "zone": "pipe",
+   "title": "Photo pipeline and daily jobs",
+   "stack": "PokeManagerPipeline stack",
+   "what": "Event-driven card processing plus two scheduled refreshes. An upload of manifest.json starts a Step Functions run that identifies, then grades, the card with Claude vision.",
+   "r": [
+    [
+     "sfn",
+     "AWS Step Functions",
+     "PhotoPipeline: IdentifyCard → GradeCard, errors caught to MarkFailed",
+     "PhotoPipeline"
+    ],
+    [
+     "eb",
+     "Amazon EventBridge",
+     "Rule on S3 Object Created with key suffix manifest.json",
+     "ManifestUploaded"
+    ],
+    [
+     "lam",
+     "AWS Lambda",
+     "Identify, Grade, MarkFailedFn, RefreshPrices, RefreshFrontPage (ARM64 container images)",
+     "Identify · Grade · …"
+    ],
+    [
+     "eb",
+     "EventBridge Scheduler",
+     "Two cron schedules at 06:00 and 06:15 UTC",
+     "DailyPriceRefresh · DailyFrontPageRefresh"
+    ]
+   ],
+   "files": [
+    "infra/stacks/pipeline.py",
+    "src/pokemanager/pipeline/",
+    "docker/lambda.Dockerfile"
+   ],
+   "next": [
+    "s3",
+    "eventbridge",
+    "sfn",
+    "identify",
+    "grade",
+    "scheduler"
+   ]
+  },
+  "z-data": {
+   "zone": "data",
+   "title": "Data and audit",
+   "stack": "PokeManagerData + PokeManagerKnowledge stacks (+ CloudWatch)",
+   "what": "All state lives in DynamoDB and one private S3 bucket. The decisions table is the audit trail the admin console reads. CloudWatch holds logs and the AgentCore traces linked from each decision.",
+   "r": [
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "16 on-demand tables, GSIs where lookups cross users, TTL on sessions, confirmations and decisions",
+     "*Table"
+    ],
+    [
+     "s3",
+     "Amazon S3",
+     "Photos bucket: public access blocked, SSL enforced, SSE-S3, EventBridge notifications",
+     "Photos"
+    ],
+    [
+     "bed",
+     "Bedrock Knowledge Base on S3 Vectors",
+     "Grading standards, Titan Embeddings V2 (PokeManagerKnowledge stack)",
+     "GradingGuide"
+    ],
+    [
+     "cw",
+     "Amazon CloudWatch",
+     "Lambda and ECS log groups; AgentCore traces",
+     "(implicit)"
+    ],
+    [
+     "bud",
+     "AWS Budgets",
+     "$50/month alert at 80%, email passed as a CDK context value",
+     "Monthly"
+    ]
+   ],
+   "files": [
+    "infra/stacks/data.py",
+    "infra/stacks/knowledge.py",
+    "src/pokemanager/repos/tables.py",
+    "infra/stacks/budget.py"
+   ],
+   "next": [
+    "dynamodb",
+    "decisions",
+    "cloudwatch",
+    "kb"
+   ]
+  },
+  "browser": {
+   "zone": "edge",
+   "title": "Browser",
+   "stack": "No AWS resource",
+   "what": "A collector or an admin on the website. Pages are server-rendered (Jinja + htmx); the chat panel streams replies over Server-Sent Events. Card photos go straight from the browser to S3 with a presigned POST, never through the web app.",
+   "r": [
+    [
+     "none",
+     "Not an AWS service",
+     "Any modern browser. Theme Auto / Light / Dark is a client preference.",
+     ""
+    ]
+   ],
+   "kv": [
+    [
+     "Sign-in",
+     "Cognito hosted UI (OIDC code grant) or the header dropdown (USER_PASSWORD_AUTH)"
+    ],
+    [
+     "Upload limit",
+     "JPEG or PNG, up to 10 MB each, front + back"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/templates/"
+   ],
+   "next": [
+    "cloudfront",
+    "s3"
+   ]
+  },
+  "cloudfront": {
+   "zone": "web",
+   "title": "CloudFront",
+   "stack": "PokeManagerWeb stack",
+   "what": "The public HTTPS entry point. It terminates TLS on the default *.cloudfront.net certificate, so the project needs no domain, and forwards everything to the ALB over HTTP.",
+   "r": [
+    [
+     "cf",
+     "Amazon CloudFront",
+     "Distribution with one HTTP origin (the ALB DNS name)",
+     "Site"
+    ]
+   ],
+   "kv": [
+    [
+     "Cache policy",
+     "CACHING_DISABLED (dynamic app)"
+    ],
+    [
+     "Origin request policy",
+     "ALL_VIEWER_EXCEPT_HOST_HEADER"
+    ],
+    [
+     "Viewer protocol",
+     "Redirect HTTP → HTTPS"
+    ],
+    [
+     "Allowed methods",
+     "All (GET, POST, …)"
+    ],
+    [
+     "Output",
+     "PokeManagerWeb.SiteUrl"
+    ]
+   ],
+   "files": [
+    "infra/stacks/web.py"
+   ],
+   "next": [
+    "alb",
+    "browser"
+   ]
+  },
+  "alb": {
+   "zone": "web",
+   "title": "Application Load Balancer",
+   "stack": "PokeManagerWeb stack",
+   "what": "Internet-facing, but its security group only allows port 80 from the CloudFront origin-facing managed prefix list. Browsers cannot bypass CloudFront and hit the ALB directly.",
+   "r": [
+    [
+     "elb",
+     "Elastic Load Balancing (ALB)",
+     "Created by the ApplicationLoadBalancedFargateService pattern; listener not opened to 0.0.0.0/0",
+     "Service"
+    ],
+    [
+     "vpc",
+     "Amazon VPC",
+     "2 AZs, public subnets, no NAT gateway (tasks get public IPs)",
+     "Vpc"
+    ]
+   ],
+   "kv": [
+    [
+     "Ingress",
+     "Prefix list com.amazonaws.global.cloudfront.origin-facing, TCP 80"
+    ],
+    [
+     "Health check",
+     "GET /healthz → 200"
+    ],
+    [
+     "Lookup",
+     "Prefix list ID cached in cdk.context.json"
+    ]
+   ],
+   "files": [
+    "infra/stacks/web.py"
+   ],
+   "next": [
+    "cloudfront",
+    "web"
+   ]
+  },
+  "web": {
+   "zone": "web",
+   "title": "FastAPI web app",
+   "stack": "PokeManagerWeb stack",
+   "what": "The application: collection, add-card, card, marketplace, shop, chat, admin console, and the public front, architecture and about pages. It keeps the user's Cognito tokens server-side and forwards the access token to AgentCore Runtime for chat.",
+   "r": [
+    [
+     "ecs",
+     "Amazon ECS on Fargate",
+     "1 task, 0.5 vCPU / 1 GB, Linux ARM64, container port 8000, circuit breaker rollback",
+     "Service"
+    ],
+    [
+     "ecr",
+     "Amazon ECR",
+     "Image built from docker/web.Dockerfile by CDK assets",
+     ""
+    ],
+    [
+     "sm",
+     "AWS Secrets Manager",
+     "SESSION_SECRET injected from a generated secret",
+     "SessionSecret"
+    ],
+    [
+     "ssm",
+     "SSM Parameter Store",
+     "Reads /pokemanager/gateway_url and /pokemanager/runtime_arn at startup",
+     "(ssm:GetParameter)"
+    ],
+    [
+     "iam",
+     "IAM task role",
+     "DynamoDB read/write on all tables, S3 read + put on photos, cognito-idp:ListUsers",
+     "task_role"
+    ]
+   ],
+   "kv": [
+    [
+     "Framework",
+     "FastAPI + Jinja2 + htmx, uvicorn"
+    ],
+    [
+     "Auth",
+     "Authlib OIDC against Cognito; role claim gates /admin"
+    ],
+    [
+     "Chat",
+     "Proxies to Runtime, streams SSE to the browser; Confirm button retries the same Gateway tool with the user's token"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/app.py",
+    "src/pokemanager/web/routes_*.py",
+    "docker/web.Dockerfile"
+   ],
+   "next": [
+    "cognito",
+    "runtime",
+    "dynamodb",
+    "s3"
+   ]
+  },
+  "cognito": {
+   "zone": "web",
+   "title": "Amazon Cognito",
+   "stack": "PokeManagerIdentity + PokeManagerWeb stacks",
+   "what": "One user pool for the website, the Runtime and the Gateway, so the same JWT works end to end and Cedar sees the real user. A pre-token Lambda copies the user's group into a role claim.",
+   "r": [
+    [
+     "cog",
+     "Cognito user pool",
+     "pokemanager; email sign-in; 12-char minimum password; self sign-up off; no account recovery",
+     "Users"
+    ],
+    [
+     "cog",
+     "User pool groups",
+     "collector and admin",
+     "GroupCollector · GroupAdmin"
+    ],
+    [
+     "lam",
+     "AWS Lambda (pre-token trigger)",
+     "Python 3.12 ARM64; adds role claim from the group",
+     "PreToken"
+    ],
+    [
+     "cog",
+     "Hosted UI domain",
+     "pokemanager-<account>.auth.us-east-1.amazoncognito.com",
+     "Domain"
+    ],
+    [
+     "cog",
+     "App client",
+     "No client secret; authorization-code grant with openid/email/profile; USER_PASSWORD_AUTH and ADMIN_USER_PASSWORD_AUTH enabled",
+     "WebClient"
+    ]
+   ],
+   "kv": [
+    [
+     "Callback",
+     "<SiteUrl>/auth/callback"
+    ],
+    [
+     "Used by",
+     "Web app (OIDC), Runtime (JWT), Gateway (JWT, allowed client)"
+    ],
+    [
+     "Demo users",
+     "frank@, bob@ (collector), admin@ (admin)"
+    ]
+   ],
+   "files": [
+    "infra/stacks/identity.py",
+    "src/pokemanager/identity/pre_token.py",
+    "src/pokemanager/web/auth.py"
+   ],
+   "next": [
+    "web",
+    "runtime",
+    "z-gw"
+   ]
+  },
+  "claude": {
+   "zone": "agent",
+   "title": "Bedrock · Claude",
+   "stack": "Amazon Bedrock (model access, no stack resource)",
+   "what": "The reasoning model behind the assistant, and the vision model behind Identify and Grade. Invoked through a cross-region inference profile. The agent is told the tool contracts; it never sees prices or owners as trusted input.",
+   "r": [
+    [
+     "bed",
+     "Amazon Bedrock",
+     "Inference profile us.anthropic.claude-sonnet-4-6 (override with -c bedrock_model_id)",
+     "BEDROCK_MODEL_ID env"
+    ],
+    [
+     "iam",
+     "IAM",
+     "Runtime role: InvokeModel, InvokeModelWithResponseStream, Converse, ConverseStream on foundation-model/* and the account's inference-profile/*",
+     "runtime.role"
+    ]
+   ],
+   "kv": [
+    [
+     "Callers",
+     "Runtime (Converse / stream), Identify λ, Grade λ"
+    ],
+    [
+     "Not used",
+     "Bedrock Guardrails (out of scope by design)"
+    ]
+   ],
+   "files": [
+    "infra/app.py",
+    "agent/app.py",
+    "src/pokemanager/vision/"
+   ],
+   "next": [
+    "runtime",
+    "identify",
+    "grade"
+   ]
+  },
+  "runtime": {
+   "zone": "agent",
+   "title": "AgentCore Runtime",
+   "stack": "PokeManagerAgent stack",
+   "what": "Hosts the Strands collection assistant as a container. The web app invokes it with the user's JWT; the Runtime forwards that same Authorization header to the Gateway, so tool calls carry the real user identity.",
+   "r": [
+    [
+     "ac",
+     "AgentCore Runtime",
+     "runtime_name pokemanager_assistant; JWT authorizer on the Cognito discovery URL; tracing enabled",
+     "Assistant"
+    ],
+    [
+     "ecr",
+     "Amazon ECR",
+     "Image from agent/Dockerfile (Linux ARM64) via CDK assets",
+     ""
+    ],
+    [
+     "ssm",
+     "SSM Parameter Store",
+     "Runtime ARN published for the web app",
+     "RuntimeArnParam"
+    ]
+   ],
+   "kv": [
+    [
+     "Allow-listed headers",
+     "Authorization + the session header"
+    ],
+    [
+     "Environment",
+     "GATEWAY_URL, BEDROCK_MODEL_ID"
+    ],
+    [
+     "Invoke URL",
+     "bedrock-agentcore.<region>.amazonaws.com/runtimes/<arn>/invocations"
+    ],
+    [
+     "Framework",
+     "Strands Agents, MCP client to the Gateway"
+    ]
+   ],
+   "files": [
+    "agent/app.py",
+    "src/pokemanager/agent/prompt.py",
+    "src/pokemanager/web/runtime_client.py"
+   ],
+   "next": [
+    "claude",
+    "session",
+    "req"
+   ]
+  },
+  "session": {
+   "zone": "agent",
+   "title": "Session history",
+   "stack": "AgentCore Runtime + DynamoDB",
+   "what": "Conversation state for one chat session. The web app sends a session id header on every turn; the Runtime keeps the turn history for that id, and every tool decision is written under the same session id so the admin timeline can replay it.",
+   "r": [
+    [
+     "ac",
+     "AgentCore Runtime session",
+     "Keyed by the session header the web app allow-lists",
+     "Assistant"
+    ],
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "decisions GSI by_session; sessions table (TTL expires_at) for the web login",
+     "DecisionsTable · SessionsTable"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/routes_chat.py",
+    "src/pokemanager/agent/events.py"
+   ],
+   "next": [
+    "runtime",
+    "decisions"
+   ]
+  },
+  "req": {
+   "zone": "gw",
+   "title": "Request interceptor λ",
+   "stack": "PokeManagerAgent stack",
+   "what": "Runs before Cedar on every tool call. It verifies the JWT, loads the real facts from DynamoDB (owner, market price, budget left, seller verification, order age, whether the user clicked Confirm) and overwrites the tool arguments with them. Anything the agent typed under those names is discarded.",
+   "r": [
+    [
+     "lam",
+     "AWS Lambda",
+     "Container image, ARM64, 512 MB, 30 s; handler pokemanager.gateway.interceptor.handler; read/write on all tables",
+     "Interceptor"
+    ],
+    [
+     "ac",
+     "AgentCore Gateway interceptor",
+     "LambdaInterceptor.for_request with pass_request_headers",
+     "Gateway"
+    ]
+   ],
+   "kv": [
+    [
+     "Fail closed",
+     "Missing fact → deny-guaranteeing value (owner unknown, budget 0, confirmed false, order age 9999)"
+    ],
+    [
+     "Adds",
+     "user_sub and user_role from the verified token"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/interceptor.py",
+    "src/pokemanager/gateway/facts.py",
+    "src/pokemanager/gateway/jwt_verify.py"
+   ],
+   "next": [
+    "cedar",
+    "dynamodb",
+    "resp"
+   ]
+  },
+  "cedar": {
+   "zone": "gw",
+   "title": "Cedar policy",
+   "stack": "PokeManagerAgent stack",
+   "what": "AgentCore Policy evaluates one permit and sixteen forbids on the trusted arguments. Default deny; any matching forbid wins. Each policy is named after its rule so the deny message, and therefore the admin page, can show which one fired.",
+   "r": [
+    [
+     "ac",
+     "AgentCore Policy engine",
+     "pokemanager_policies, attached to the Gateway in ENFORCE mode",
+     "PolicyEngine"
+    ],
+    [
+     "ac",
+     "AgentCore Policy ×16",
+     "One resource per rule; validation FAIL_ON_ANY_FINDINGS; statements generated from rules.py",
+     "Policy_<rule>"
+    ]
+   ],
+   "kv": [
+    [
+     "Permit",
+     "collector_tools: role ∈ {collector, admin}"
+    ],
+    [
+     "Purchase rules",
+     "over_budget · over_market_price · unverified_seller · confirm_large_purchase"
+    ],
+    [
+     "Listing rules",
+     "ownership · below_market_floor · confirm_graded_listing"
+    ],
+    [
+     "Grading rules",
+     "no_grading_check · grading_not_worth_it · grading_monthly_cap"
+    ],
+    [
+     "Return rules",
+     "return_ownership · return_window · opened_sealed · graded_final_sale · refund_limit"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/rules.py",
+    "infra/stacks/agent.py"
+   ],
+   "next": [
+    "req",
+    "tools",
+    "decisions"
+   ]
+  },
+  "tools": {
+   "zone": "gw",
+   "title": "Tool Lambdas",
+   "stack": "PokeManagerAgent stack",
+   "what": "Four Lambda targets grouped by area, ten MCP tools in all. Read tools return compact JSON; action tools write orders, listings, grading submissions and returns. Each action re-checks ownership, budget and the return window as a backstop behind Cedar.",
+   "r": [
+    [
+     "lam",
+     "AWS Lambda ×4",
+     "CollectionTools, MarketTools, GradingTools, ShopTools; container image, ARM64, 512 MB, 30 s",
+     "*Tools"
+    ],
+    [
+     "ac",
+     "AgentCore Gateway targets",
+     "Lambda targets with inline tool schemas (facts injected into each schema)",
+     "*Target"
+    ],
+    [
+     "bed",
+     "Amazon Bedrock Knowledge Base",
+     "Grading target gets bedrock:Retrieve when kb_id is set",
+     "(optional)"
+    ]
+   ],
+   "kv": [
+    [
+     "Collection",
+     "get_inventory · get_prices · list_for_sale"
+    ],
+    [
+     "Market",
+     "search_marketplace · buy_listing"
+    ],
+    [
+     "Grading",
+     "get_grading · search_grading_guide · submit_grading"
+    ],
+    [
+     "Shop",
+     "get_orders · return_order"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/tools.py",
+    "src/pokemanager/gateway/"
+   ],
+   "next": [
+    "cedar",
+    "resp",
+    "dynamodb"
+   ]
+  },
+  "resp": {
+   "zone": "gw",
+   "title": "Response interceptor λ",
+   "stack": "PokeManagerAgent stack",
+   "what": "The same Lambda as the request interceptor, invoked after the tool (or after a Cedar deny). It parses the outcome, names the rule that fired, re-checks the facts in Python to list every rule that also matched, scores risk, and writes one decision row per call.",
+   "r": [
+    [
+     "lam",
+     "AWS Lambda",
+     "Shared Interceptor function, LambdaInterceptor.for_response",
+     "Interceptor"
+    ],
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "Writes to decisions (pk/sk, by_session, by_user, TTL)",
+     "DecisionsTable"
+    ]
+   ],
+   "kv": [
+    [
+     "Records",
+     "decision, rule_id, rules_matched, risk level + reasons, agent-sent vs trusted values, trace id"
+    ],
+    [
+     "Backstop",
+     "A tool rejection after an allow writes a severity=high row"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/interceptor.py",
+    "src/pokemanager/gateway/risk.py"
+   ],
+   "next": [
+    "decisions",
+    "cloudwatch",
+    "req"
+   ]
+  },
+  "s3": {
+   "zone": "pipe",
+   "title": "S3 photos",
+   "stack": "PokeManagerData stack",
+   "what": "Private bucket for card photos under photos/{user_sub}/{upload_id}/. The browser uploads with presigned POSTs; the final manifest.json object is what triggers the pipeline.",
+   "r": [
+    [
+     "s3",
+     "Amazon S3",
+     "Block all public access, SSL enforced, SSE-S3, EventBridge notifications on, auto-delete on destroy",
+     "Photos"
+    ],
+    [
+     "cfn",
+     "CloudFormation custom resource",
+     "Sets bucket CORS for the CloudFront origin (done in the Web stack to avoid a stack cycle)",
+     "PhotosCors"
+    ]
+   ],
+   "kv": [
+    [
+     "Access",
+     "Web task: read + put; pipeline Lambdas: read"
+    ],
+    [
+     "CORS",
+     "POST, GET from <SiteUrl>, max age 3000 s"
+    ]
+   ],
+   "files": [
+    "infra/stacks/data.py",
+    "src/pokemanager/web/routes_upload.py"
+   ],
+   "next": [
+    "eventbridge",
+    "browser"
+   ]
+  },
+  "eventbridge": {
+   "zone": "pipe",
+   "title": "EventBridge",
+   "stack": "PokeManagerPipeline stack",
+   "what": "Turns an S3 object-created event into a Step Functions execution. Only the manifest.json key matches, so the front and back images arriving first do not start anything.",
+   "r": [
+    [
+     "eb",
+     "Amazon EventBridge rule",
+     "source aws.s3, detail-type Object Created, bucket = photos, key suffix manifest.json → state machine",
+     "ManifestUploaded"
+    ]
+   ],
+   "files": [
+    "infra/stacks/pipeline.py"
+   ],
+   "next": [
+    "s3",
+    "sfn"
+   ]
+  },
+  "sfn": {
+   "zone": "pipe",
+   "title": "Step Functions",
+   "stack": "PokeManagerPipeline stack",
+   "what": "The process-card state machine: IdentifyCard, then GradeCard. Any error on either step is caught and routed to MarkFailed, which records a readable failure on the upload so the page can show it.",
+   "r": [
+    [
+     "sfn",
+     "AWS Step Functions (Standard)",
+     "IdentifyCard → GradeCard; catch States.ALL → MarkFailed → Fail; 5-minute timeout; retry on service exceptions",
+     "PhotoPipeline"
+    ],
+    [
+     "lam",
+     "AWS Lambda",
+     "MarkFailedFn writes the failure state",
+     "MarkFailedFn"
+    ]
+   ],
+   "kv": [
+    [
+     "Observability",
+     "Each execution shows Identify and Grade inputs and outputs in the console"
+    ],
+    [
+     "Stuck guard",
+     "Uploads processing > 6 minutes are marked failed by the app"
+    ]
+   ],
+   "files": [
+    "infra/stacks/pipeline.py",
+    "src/pokemanager/pipeline/handlers.py"
+   ],
+   "next": [
+    "identify",
+    "grade",
+    "eventbridge"
+   ]
+  },
+  "identify": {
+   "zone": "pipe",
+   "title": "Identify λ",
+   "stack": "PokeManagerPipeline stack",
+   "what": "Sends the front photo to Claude vision and asks for structured JSON (name, set, collector number, variant, confidence), then matches it against the TCGdex catalog in DynamoDB by set + number first, name as a tiebreak. Returns the best match plus up to three alternatives.",
+   "r": [
+    [
+     "lam",
+     "AWS Lambda",
+     "Container image, ARM64, 1024 MB, 120 s; handler identify_handler",
+     "Identify"
+    ],
+    [
+     "bed",
+     "Amazon Bedrock",
+     "InvokeModel / Converse on the Claude inference profile",
+     "(IAM on the function)"
+    ],
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "Reads catalog and prices; writes uploads",
+     "CatalogTable · PricesTable · UploadsTable"
+    ],
+    [
+     "s3",
+     "Amazon S3",
+     "Reads the photo",
+     "Photos"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/pipeline/handlers.py",
+    "src/pokemanager/vision/",
+    "src/pokemanager/catalog/match.py"
+   ],
+   "next": [
+    "grade",
+    "claude",
+    "dynamodb"
+   ]
+  },
+  "grade": {
+   "zone": "pipe",
+   "title": "Grade λ",
+   "stack": "PokeManagerPipeline stack",
+   "what": "Claude vision on front and back returns centering ratios, corners, edges and surface scores with notes, plus a PSA grade range and confidence. The worth-it math runs in code, not in the model: expected graded value minus raw value, fee and shipping.",
+   "r": [
+    [
+     "lam",
+     "AWS Lambda",
+     "Container image, ARM64, 1024 MB, 120 s; handler grade_handler",
+     "Grade"
+    ],
+    [
+     "bed",
+     "Amazon Bedrock",
+     "Claude vision; optional bedrock:Retrieve on the grading-guide Knowledge Base",
+     "(IAM on the function)"
+    ],
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "Writes grading; reads prices for the fee table math",
+     "GradingTable · PricesTable"
+    ]
+   ],
+   "kv": [
+    [
+     "Formula",
+     "Σ P(grade) × graded price − raw − $25 fee − $10 shipping"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/pipeline/handlers.py",
+    "src/pokemanager/grading/"
+   ],
+   "next": [
+    "identify",
+    "kb",
+    "claude"
+   ]
+  },
+  "scheduler": {
+   "zone": "pipe",
+   "title": "EventBridge Scheduler",
+   "stack": "PokeManagerPipeline stack",
+   "what": "Two daily cron schedules. The price refresh records each catalog card's TCGplayer market price from TCGdex into price_history and updates the raw price. The front-page refresh pulls news feeds, picks upcoming drops, and lists Boston card shops from OpenStreetMap.",
+   "r": [
+    [
+     "eb",
+     "EventBridge Scheduler",
+     "cron(0 6 * * ? *) → RefreshPrices",
+     "DailyPriceRefresh"
+    ],
+    [
+     "lam",
+     "AWS Lambda",
+     "RefreshPrices: 512 MB, 10 min, retry_attempts 0; writes prices + price_history",
+     "RefreshPrices"
+    ],
+    [
+     "eb",
+     "EventBridge Scheduler",
+     "cron(15 6 * * ? *) → RefreshFrontPage",
+     "DailyFrontPageRefresh"
+    ],
+    [
+     "lam",
+     "AWS Lambda",
+     "RefreshFrontPage: 512 MB, 2 min, retry_attempts 0; writes frontpage",
+     "RefreshFrontPage"
+    ]
+   ],
+   "kv": [
+    [
+     "Why retry 0",
+     "Scheduler invokes async; a failed day must not re-run three times against TCGdex"
+    ],
+    [
+     "External sources",
+     "TCGdex, Google News RSS, PokemonBlog RSS, Overpass (OSM)"
+    ]
+   ],
+   "files": [
+    "infra/stacks/pipeline.py",
+    "src/pokemanager/prices/",
+    "src/pokemanager/frontpage/"
+   ],
+   "next": [
+    "dynamodb"
+   ]
+  },
+  "dynamodb": {
+   "zone": "data",
+   "title": "Amazon DynamoDB",
+   "stack": "PokeManagerData stack",
+   "what": "Sixteen on-demand tables, one per repository. Every table is keyed by user_sub where data belongs to a user, which is what makes cross-user reads impossible by construction. GSIs exist only where the interceptor must name the real owner of someone else's item.",
+   "r": [
+    [
+     "ddb",
+     "Amazon DynamoDB ×16",
+     "PAY_PER_REQUEST, string keys, RemovalPolicy DESTROY (demo)",
+     "<Name>Table"
+    ]
+   ],
+   "kv": [
+    [
+     "Catalog",
+     "catalog (GSI by_local_id) · prices · price_history"
+    ],
+    [
+     "Per user",
+     "uploads · inventory (GSI by_item_id) · grading · wallets · market_orders · grading_orders · shop_orders (GSI by_order_id) · returns"
+    ],
+    [
+     "Market",
+     "listings"
+    ],
+    [
+     "Control",
+     "pending_confirmations (GSI by_user, TTL) · decisions (GSIs by_session, by_user, TTL) · sessions (TTL)"
+    ],
+    [
+     "Site",
+     "frontpage"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/repos/tables.py",
+    "infra/stacks/data.py"
+   ],
+   "next": [
+    "decisions",
+    "req",
+    "tools"
+   ]
+  },
+  "decisions": {
+   "zone": "data",
+   "title": "decisions table",
+   "stack": "PokeManagerData stack",
+   "what": "The audit trail. One row per Gateway call with the verdict, the rule, the risk score, the agent-sent and trusted argument values, and the trace id. Admin approvals of denied returns are written as a new admin_override row beside the original deny, which is never changed.",
+   "r": [
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "Keys pk/sk; GSIs by_session and by_user; TTL on expires_at",
+     "DecisionsTable"
+    ]
+   ],
+   "kv": [
+    [
+     "Written by",
+     "Response interceptor λ, admin approval route"
+    ],
+    [
+     "Read by",
+     "/admin live feed (3 s poll), session timeline, Usage charts"
+    ],
+    [
+     "Never approvable",
+     "A deny that includes return-ownership"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/repos/market.py",
+    "src/pokemanager/web/routes_admin.py"
+   ],
+   "next": [
+    "resp",
+    "cloudwatch",
+    "z-web"
+   ]
+  },
+  "cloudwatch": {
+   "zone": "data",
+   "title": "Amazon CloudWatch",
+   "stack": "Created implicitly by Lambda, ECS and AgentCore",
+   "what": "Logs for every Lambda and the web service, and the AgentCore Observability traces produced because the Runtime has tracing enabled. Each decision row carries a trace id, so the admin page links straight to the span for that call.",
+   "r": [
+    [
+     "cw",
+     "CloudWatch Logs",
+     "/aws/lambda/PokeManagerPipeline-Identify…, …-Grade…, …-MarkFailedFn…; ECS task logs",
+     "(implicit)"
+    ],
+    [
+     "cw",
+     "CloudWatch (AgentCore Observability)",
+     "Traces for Runtime and Gateway calls",
+     "tracing_enabled=True"
+    ]
+   ],
+   "kv": [
+    [
+     "Logged",
+     "Counts, ids, cents, rule names"
+    ],
+    [
+     "Never logged",
+     "Photos, emails, secrets, personal data"
+    ]
+   ],
+   "files": [
+    "docs/runbook.md"
+   ],
+   "next": [
+    "runtime",
+    "decisions"
+   ]
+  },
+  "kb": {
+   "zone": "data",
+   "title": "Grading guide (Knowledge Base)",
+   "stack": "PokeManagerKnowledge stack",
+   "what": "A Bedrock Knowledge Base over a summary of public PSA and CGC grading standards. The Grade Lambda retrieves the relevant passages into its vision prompt, and the assistant's search_grading_guide tool uses the same base to answer questions like 'what does PSA 9 mean?'. Ingestion re-runs on deploy whenever the guide text changes.",
+   "r": [
+    [
+     "bed",
+     "Amazon Bedrock Knowledge Base",
+     "pokemanager-grading-guide; VECTOR type; Titan Text Embeddings V2 at 1024 dimensions",
+     "GradingGuide"
+    ],
+    [
+     "s3",
+     "Amazon S3 Vectors",
+     "Vector bucket + index: float32, 1024-dim, cosine; AMAZON_BEDROCK_TEXT non-filterable",
+     "Vectors · Index"
+    ],
+    [
+     "s3",
+     "Amazon S3",
+     "Private docs bucket; grading_guide.md deployed under grading/ by CDK BucketDeployment",
+     "Docs · Guide"
+    ],
+    [
+     "bed",
+     "Bedrock data source",
+     "S3 source, fixed-size chunks of 300 tokens with 20% overlap",
+     "GuideSource"
+    ],
+    [
+     "cfn",
+     "CloudFormation custom resource",
+     "StartIngestionJob on create and whenever the guide file hash changes",
+     "Ingest"
+    ],
+    [
+     "iam",
+     "IAM service role",
+     "Trusts bedrock.amazonaws.com with SourceAccount/SourceArn guard; InvokeModel on Titan, read docs bucket, read/write the vector index",
+     "KbRole"
+    ]
+   ],
+   "kv": [
+    [
+     "Readers",
+     "Grade λ and the Grading tools target, via bedrock:Retrieve on this KB only"
+    ],
+    [
+     "Fallback",
+     "If retrieval returns nothing (for example before first ingestion finishes) the bundled guide text is used"
+    ],
+    [
+     "Output",
+     "PokeManagerKnowledge.KnowledgeBaseId"
+    ]
+   ],
+   "files": [
+    "infra/stacks/knowledge.py",
+    "src/pokemanager/grading/guide.py",
+    "src/pokemanager/grading/grading_guide.md"
+   ],
+   "next": [
+    "grade",
+    "tools"
+   ]
+  },
+  "p-you": {
+   "zone": "seq",
+   "title": "You · web app",
+   "stack": "PokeManagerWeb stack (FastAPI on ECS Fargate)",
+   "what": "The person at the keyboard and the FastAPI page they are on. The chat panel streams the assistant's reply over SSE, and the Confirm button is an ordinary HTML form posted to the web app with your session cookie. The web app, not the agent, retries a confirmed purchase, so the confirmation can never come from the model.",
+   "r": [
+    [
+     "ecs",
+     "Amazon ECS on Fargate",
+     "FastAPI + Jinja + htmx; chat panel proxies to AgentCore Runtime with your Cognito JWT",
+     "Service"
+    ],
+    [
+     "cog",
+     "Amazon Cognito",
+     "User pool JWT; the web app forwards it to Runtime and calls the Gateway with it on Confirm",
+     "UserPool · WebClient"
+    ]
+   ],
+   "kv": [
+    [
+     "Sends",
+     "A natural-language request to the assistant; later, a Confirm click"
+    ],
+    [
+     "Never sends",
+     "Prices, budget or a confirmed flag: those are looked up server-side"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/routes_chat.py",
+    "src/pokemanager/web/routes_actions.py",
+    "src/pokemanager/web/templates/_chat.html"
+   ],
+   "next": [
+    "step-1",
+    "step-7",
+    "step-8",
+    "p-assistant"
+   ]
+  },
+  "p-assistant": {
+   "zone": "seq",
+   "title": "Assistant (AgentCore Runtime)",
+   "stack": "PokeManagerAgent stack",
+   "what": "A Strands agent running on Amazon Bedrock AgentCore Runtime. It understands the request, picks a tool from the Gateway's MCP catalog and calls it with IDs only. It has no AWS credentials of its own for the tables: the Gateway is the only door, and it opens with the user's JWT.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Runtime",
+     "ARM64 container, HTTP protocol, Cognito JWT inbound auth; model us.anthropic.claude-sonnet-4-6",
+     "Runtime"
+    ],
+    [
+     "bed",
+     "AgentCore Gateway (MCP client)",
+     "Tool list and tool calls over MCP; the user's JWT is forwarded as the bearer token",
+     "Gateway"
+    ]
+   ],
+   "kv": [
+    [
+     "Knows",
+     "listing_id, item_id, what you asked for"
+    ],
+    [
+     "Does not know",
+     "Whether the purchase is allowed; it only sees ALLOW or DENY with a reason"
+    ]
+   ],
+   "files": [
+    "agent/app.py",
+    "infra/stacks/agent.py"
+   ],
+   "next": [
+    "step-2",
+    "step-6",
+    "p-req"
+   ]
+  },
+  "p-req": {
+   "zone": "seq",
+   "title": "Request interceptor",
+   "stack": "PokeManagerAgent stack",
+   "what": "A Lambda the Gateway runs before every tool call. It reads the tool name and arguments, looks up the real facts in DynamoDB, overwrites any argument the model was never allowed to set, and passes the trusted facts on to the policy engine. If a fact cannot be loaded it fills in the value that guarantees a deny.",
+   "r": [
+    [
+     "lam",
+     "AWS Lambda",
+     "Python 3.12 container image, ARM64; invoked synchronously by the Gateway interceptor hook",
+     "RequestInterceptor"
+    ],
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "Reads listings, prices, wallets, inventory, pending_confirmations",
+     "via BatchGetItem / GetItem"
+    ],
+    [
+     "iam",
+     "IAM execution role",
+     "Read on the fact tables, write on pending_confirmations only",
+     "RequestInterceptorRole"
+    ]
+   ],
+   "kv": [
+    [
+     "Overwrites",
+     "price_cents, market_cents, budget_left_cents, seller_verified, user_confirmed, owner_sub"
+    ],
+    [
+     "Fail closed",
+     "Missing listing → price 0 and seller_verified false → deny"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/interceptor.py",
+    "src/pokemanager/gateway/facts.py"
+   ],
+   "next": [
+    "step-3",
+    "step-4",
+    "step-5",
+    "p-cedar"
+   ]
+  },
+  "p-cedar": {
+   "zone": "seq",
+   "title": "Cedar policy engine",
+   "stack": "PokeManagerAgent stack",
+   "what": "AgentCore Policy evaluates sixteen Cedar policies against the principal (the user from the JWT), the action (the tool) and the context (the trusted facts). The first forbid that matches wins; the decision and the rule id go back to the Gateway, which either calls the tool or returns a structured deny to the assistant.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Policy",
+     "Policy engine attached to the Gateway; 16 Cedar policies in a policy store",
+     "PolicyEngine · Policies"
+    ],
+    [
+     "cw",
+     "CloudWatch Logs",
+     "Every evaluation is logged with the rule id and decision",
+     "Gateway log group"
+    ]
+   ],
+   "kv": [
+    [
+     "Purchase rules",
+     "over-budget, over-market-price, unverified-seller, confirm-large-purchase (> $100)"
+    ],
+    [
+     "Reads only",
+     "Context the interceptor wrote; nothing the model typed survives to here"
+    ]
+   ],
+   "files": [
+    "infra/policies/*.cedar",
+    "infra/stacks/agent.py"
+   ],
+   "next": [
+    "step-6",
+    "step-12",
+    "p-tool"
+   ]
+  },
+  "p-tool": {
+   "zone": "seq",
+   "title": "Market tool Lambda",
+   "stack": "PokeManagerAgent stack",
+   "what": "The buy_listing tool target. It only ever runs after an ALLOW. It re-reads the listing and wallet, writes the order, debits the wallet for the month, and marks the listing sold, all in one transaction so a double-click or a retried call cannot buy twice.",
+   "r": [
+    [
+     "lam",
+     "AWS Lambda",
+     "Market target: search_marketplace, buy_listing",
+     "MarketTools"
+    ],
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "TransactWriteItems on listings, wallets, market_orders",
+     "Tables"
+    ],
+    [
+     "bed",
+     "AgentCore Gateway target",
+     "MCP tool schema registered from the Lambda's tool definitions",
+     "MarketTarget"
+    ]
+   ],
+   "kv": [
+    [
+     "Idempotent",
+     "listing status must still be 'open' inside the transaction"
+    ],
+    [
+     "Returns",
+     "order_id and the new budget to the assistant"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/tools/market.py"
+   ],
+   "next": [
+    "step-13",
+    "p-ddb"
+   ]
+  },
+  "p-ddb": {
+   "zone": "seq",
+   "title": "DynamoDB",
+   "stack": "PokeManagerData stack",
+   "what": "The source of truth. The interceptor reads listings, prices, wallets and pending confirmations; the tool writes orders and wallet debits; the response interceptor writes the decision row the admin console shows. Nothing in the purchase path trusts a number that did not come from here.",
+   "r": [
+    [
+     "ddb",
+     "Amazon DynamoDB",
+     "listings, prices, wallets, market_orders, pending_confirmations, decisions (on-demand, point-in-time recovery)",
+     "Tables"
+    ],
+    [
+     "ddb",
+     "TTL",
+     "pending_confirmations rows expire after 10 minutes",
+     "expires_at"
+    ]
+   ],
+   "kv": [
+    [
+     "Reads in this flow",
+     "listing L-42, price for its card, Frank's wallet for the month, confirmation row"
+    ],
+    [
+     "Writes",
+     "confirmation row (step 10), order + wallet debit (step 13), decision rows (6 and 12)"
+    ]
+   ],
+   "files": [
+    "infra/stacks/data.py",
+    "src/pokemanager/repos/market.py"
+   ],
+   "next": [
+    "step-4",
+    "step-10",
+    "step-13"
+   ]
+  },
+  "step-1": {
+   "zone": "seq",
+   "title": "1 · “Buy listing L-42”",
+   "stack": "Web → AgentCore Runtime",
+   "what": "You type the request in the chat panel. The web app posts it to the Runtime with your Cognito JWT, and streams the reply back over SSE. The model sees the text; nothing else is attached.",
+   "r": [
+    [
+     "ecs",
+     "Web app",
+     "POST /chat → InvokeAgentRuntime with the user's bearer token",
+     "routes_chat.py"
+    ],
+    [
+     "bed",
+     "AgentCore Runtime",
+     "Session per browser tab; the JWT travels with every invocation",
+     "Runtime"
+    ]
+   ],
+   "kv": [
+    [
+     "Carries",
+     "Your words and your identity"
+    ],
+    [
+     "Does not carry",
+     "Any price or budget"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/routes_chat.py"
+   ],
+   "next": [
+    "step-2",
+    "p-you"
+   ]
+  },
+  "step-2": {
+   "zone": "seq",
+   "title": "2 · buy_listing(listing_id=\"L-42\")",
+   "stack": "Runtime → Gateway (MCP)",
+   "what": "The assistant picks the buy_listing tool and calls it over MCP with the listing id. The tool schema also has price_cents and user_confirmed fields, so a steered model could fill them in; the next step throws those values away.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Gateway",
+     "MCP tools/call with the user's JWT as bearer",
+     "Gateway"
+    ]
+   ],
+   "kv": [
+    [
+     "Model-supplied",
+     "listing_id (kept)"
+    ],
+    [
+     "Model-supplied but ignored",
+     "price_cents, user_confirmed, budget (overwritten in step 3)"
+    ]
+   ],
+   "files": [
+    "agent/app.py"
+   ],
+   "next": [
+    "step-3",
+    "p-assistant"
+   ]
+  },
+  "step-3": {
+   "zone": "seq",
+   "title": "3 · Look up the facts",
+   "stack": "Request interceptor → DynamoDB",
+   "what": "The interceptor reads the listing, the card's market price, your wallet for the month and whether a confirmation row exists for this listing. These reads are the only source of the context Cedar will see.",
+   "r": [
+    [
+     "lam",
+     "Request interceptor λ",
+     "One BatchGetItem for listing + price, one GetItem for wallet and confirmation",
+     "RequestInterceptor"
+    ],
+    [
+     "ddb",
+     "DynamoDB",
+     "listings, prices, wallets, pending_confirmations",
+     "Tables"
+    ]
+   ],
+   "kv": [
+    [
+     "Latency",
+     "Single-digit milliseconds per read; all inside the Gateway's interceptor timeout"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/facts.py"
+   ],
+   "next": [
+    "step-4",
+    "p-req"
+   ]
+  },
+  "step-4": {
+   "zone": "seq",
+   "title": "4 · $150 · market $148 · $500 left · not confirmed",
+   "stack": "DynamoDB → Request interceptor",
+   "what": "The facts come back: the listing costs $150, the card's market value is $148, you have $500 of budget left this month, and no Confirm has been clicked for this listing. These overwrite whatever the model sent.",
+   "r": [
+    [
+     "ddb",
+     "DynamoDB",
+     "Values straight from the table rows",
+     "listings · prices · wallets"
+    ]
+   ],
+   "kv": [
+    [
+     "price_cents",
+     "15000 (from the listing, not the model)"
+    ],
+    [
+     "market_cents",
+     "14800"
+    ],
+    [
+     "budget_left_cents",
+     "50000"
+    ],
+    [
+     "user_confirmed",
+     "false (no row in pending_confirmations)"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/interceptor.py"
+   ],
+   "next": [
+    "step-5",
+    "p-ddb"
+   ]
+  },
+  "step-5": {
+   "zone": "seq",
+   "title": "5 · Trusted facts to Cedar",
+   "stack": "Request interceptor → Policy engine",
+   "what": "The Gateway hands the rewritten arguments to AgentCore Policy as the request context. The principal is the user from the JWT, the action is buy_listing, and the context is only what the interceptor wrote.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Policy",
+     "IsAuthorized with principal, action, resource and context",
+     "PolicyEngine"
+    ]
+   ],
+   "kv": [
+    [
+     "Principal",
+     "User::\"frank\" (from the JWT sub)"
+    ],
+    [
+     "Action",
+     "Action::\"buy_listing\""
+    ],
+    [
+     "Context",
+     "price_cents, market_cents, budget_left_cents, seller_verified, user_confirmed"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/interceptor.py"
+   ],
+   "next": [
+    "step-6",
+    "p-cedar"
+   ]
+  },
+  "step-6": {
+   "zone": "seq",
+   "title": "6 · DENY · confirm-large-purchase",
+   "stack": "Policy engine → Assistant (and a decision row)",
+   "what": "The purchase is within budget and at market, but $150 is over the $100 line, so the confirm-large-purchase rule forbids it. The Gateway returns a structured deny to the assistant with the rule id, and the response interceptor writes a decision row with the rule, a risk score and the facts the model sent versus the facts that were trusted.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Policy",
+     "forbid when context.price_cents > 10000 && !context.user_confirmed",
+     "confirm-large-purchase.cedar"
+    ],
+    [
+     "lam",
+     "Response interceptor λ",
+     "Writes the decisions row with trace id",
+     "ResponseInterceptor"
+    ],
+    [
+     "ddb",
+     "DynamoDB",
+     "decisions table, shown live at /admin",
+     "decisions"
+    ]
+   ],
+   "kv": [
+    [
+     "Rule",
+     "confirm-large-purchase"
+    ],
+    [
+     "Risk",
+     "medium: a real purchase over the threshold"
+    ],
+    [
+     "Admin feed",
+     "Shows model-sent vs trusted facts side by side"
+    ]
+   ],
+   "files": [
+    "infra/policies/confirm-large-purchase.cedar",
+    "src/pokemanager/gateway/response.py"
+   ],
+   "next": [
+    "step-7",
+    "p-cedar"
+   ]
+  },
+  "step-7": {
+   "zone": "seq",
+   "title": "7 · “That needs your OK” + Confirm button",
+   "stack": "Assistant → You",
+   "what": "The assistant explains that the purchase needs confirmation and the web app renders a Confirm $150 button beside the message. The button is plain HTML that posts to the web app; the model cannot click it or fake it.",
+   "r": [
+    [
+     "ecs",
+     "Web app",
+     "SSE event carries listing_id and amount; the template renders the form",
+     "_chat.html"
+    ]
+   ],
+   "kv": [
+    [
+     "Button posts to",
+     "/actions/confirm-purchase with your session cookie"
+    ],
+    [
+     "Model's role ends",
+     "It never sees the Confirm request"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/templates/_chat.html",
+    "src/pokemanager/web/routes_actions.py"
+   ],
+   "next": [
+    "step-8",
+    "p-you"
+   ]
+  },
+  "step-8": {
+   "zone": "seq",
+   "title": "8 · You click Confirm $150",
+   "stack": "Browser → Web app",
+   "what": "A real click by a signed-in person. The web app checks the session, then calls the same buy_listing tool on the Gateway itself, using your JWT, with a confirmation flag the interceptor will verify against DynamoDB.",
+   "r": [
+    [
+     "ecs",
+     "Web app",
+     "POST handler; CSRF-protected form; same-origin cookie",
+     "routes_actions.py"
+    ],
+    [
+     "cog",
+     "Cognito",
+     "The JWT in your session is the bearer token for the Gateway call",
+     "WebClient"
+    ]
+   ],
+   "kv": [
+    [
+     "Human in the loop",
+     "The only way user_confirmed becomes true"
+    ],
+    [
+     "Scope",
+     "One listing, one amount, ten minutes"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/routes_actions.py"
+   ],
+   "next": [
+    "step-9",
+    "p-you"
+   ]
+  },
+  "step-9": {
+   "zone": "seq",
+   "title": "9 · Same tool, your token",
+   "stack": "Web app → Gateway (MCP)",
+   "what": "The web app calls buy_listing over MCP exactly as the agent did, but with a confirm marker. The Gateway treats it as any other call: interceptor, policy, tool. There is no privileged side door for the UI.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Gateway",
+     "Same MCP endpoint and the same interceptor chain",
+     "Gateway"
+    ]
+   ],
+   "kv": [
+    [
+     "Caller",
+     "The web app's Gateway client, bearer = your JWT"
+    ],
+    [
+     "Argument",
+     "listing_id and confirm=true; still no price"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/web/gateway_client.py"
+   ],
+   "next": [
+    "step-10",
+    "p-req"
+   ]
+  },
+  "step-10": {
+   "zone": "seq",
+   "title": "10 · Mark confirmed, re-read the facts",
+   "stack": "Request interceptor → DynamoDB",
+   "what": "Because the call came with confirm=true and the user's own token, the interceptor writes a pending_confirmations row for this listing with a 10-minute TTL, then re-reads price, market and budget. The confirmation is single use: the tool deletes it when the order is written.",
+   "r": [
+    [
+     "ddb",
+     "DynamoDB",
+     "PutItem pending_confirmations {user_sub, listing_id, amount_cents, expires_at}; then the same reads as step 3",
+     "pending_confirmations"
+    ]
+   ],
+   "kv": [
+    [
+     "Amount is bound",
+     "A confirmation for $150 does not cover a $151 listing"
+    ],
+    [
+     "Expiry",
+     "TTL 10 minutes"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/facts.py",
+    "src/pokemanager/repos/market.py"
+   ],
+   "next": [
+    "step-11",
+    "p-ddb"
+   ]
+  },
+  "step-11": {
+   "zone": "seq",
+   "title": "11 · confirmed = true",
+   "stack": "Request interceptor → Policy engine",
+   "what": "The context now carries user_confirmed = true, because a row exists in DynamoDB, not because anyone said so. Everything else is identical to step 5.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Policy",
+     "Same IsAuthorized call with the refreshed context",
+     "PolicyEngine"
+    ]
+   ],
+   "kv": [
+    [
+     "Changed",
+     "user_confirmed: false → true"
+    ],
+    [
+     "Unchanged",
+     "price 15000, market 14800, budget 50000"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/interceptor.py"
+   ],
+   "next": [
+    "step-12",
+    "p-cedar"
+   ]
+  },
+  "step-12": {
+   "zone": "seq",
+   "title": "12 · ALLOW · logged",
+   "stack": "Policy engine → Market tool",
+   "what": "No forbid matches: within budget, at market, verified seller, confirmed. The Gateway invokes the tool Lambda, and the response interceptor writes an ALLOW decision row with the same facts, so the admin feed shows the deny and the allow side by side in one session timeline.",
+   "r": [
+    [
+     "bed",
+     "AgentCore Policy",
+     "Decision ALLOW; no rule id",
+     "PolicyEngine"
+    ],
+    [
+     "lam",
+     "Response interceptor λ",
+     "decisions row, risk low, trace id links to the AgentCore trace",
+     "ResponseInterceptor"
+    ]
+   ],
+   "kv": [
+    [
+     "Decision",
+     "ALLOW"
+    ],
+    [
+     "Admin",
+     "Session timeline shows steps 6 and 12 as one story"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/response.py",
+    "src/pokemanager/web/routes_admin.py"
+   ],
+   "next": [
+    "step-13",
+    "p-tool"
+   ]
+  },
+  "step-13": {
+   "zone": "seq",
+   "title": "13 · Order + wallet debit",
+   "stack": "Market tool → DynamoDB",
+   "what": "One TransactWriteItems: mark the listing sold, write the market_orders row, debit your wallet for the month, delete the confirmation row. If any condition fails (listing already sold, budget changed) nothing is written and the tool returns an error the assistant can explain.",
+   "r": [
+    [
+     "ddb",
+     "DynamoDB",
+     "TransactWriteItems across listings, market_orders, wallets, pending_confirmations",
+     "Tables"
+    ],
+    [
+     "lam",
+     "Market tool λ",
+     "Returns order_id and remaining budget",
+     "MarketTools"
+    ]
+   ],
+   "kv": [
+    [
+     "Atomic",
+     "All four writes or none"
+    ],
+    [
+     "Then",
+     "The assistant says 'Bought L-42 for $150; $350 left this month'"
+    ]
+   ],
+   "files": [
+    "src/pokemanager/gateway/tools/market.py",
+    "src/pokemanager/repos/market.py"
+   ],
+   "next": [
+    "p-tool",
+    "p-ddb",
+    "step-1"
+   ]
+  }
+ }
+}

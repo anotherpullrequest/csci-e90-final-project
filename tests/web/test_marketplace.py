@@ -10,6 +10,11 @@ from tests.web.test_confirm import FakeGateway
 BASE = "https://testserver"
 
 
+def test_listing_panels_have_anchor_ids(market):
+    listing(market.repos, "L-1", "c1", 5000)
+    assert 'id="listing-L-1"' in market.get("/marketplace?q=L-1").text
+
+
 def listing(repos, lid, card_id, price, **kw):
     repos.listings.put({"listing_id": lid, "card_id": card_id, "price_cents": price, "condition": "NM",
                         "seller_name": "CardBarn", "seller_verified": True, "description": "", **kw})
@@ -92,7 +97,7 @@ def test_buy_allow(market):
 
 def test_buy_deny_shows_rule(market):
     market.gw.outcome = ToolOutcome("deny", "over_market_price", None, "denied")
-    assert "Not allowed: over-market-price" in buy(market).text
+    assert "over-market-price" in buy(market).text
 
 
 def test_buy_confirm_shows_form(market):

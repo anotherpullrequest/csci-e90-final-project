@@ -42,3 +42,18 @@ def test_fetch_ok_and_500_raises():
     bad = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500)))
     with pytest.raises(httpx.HTTPError):
         fetch_market_price("x", bad)
+
+
+def test_card_rarity_reads_rarity_field():
+    from pokemanager.catalog.pricing import card_rarity
+    assert card_rarity({"rarity": "Double rare"}) == "Double rare"
+    assert card_rarity({}) is None and card_rarity(None) is None
+
+
+def test_fetch_card_returns_price_and_rarity():
+    from pokemanager.catalog.pricing import fetch_card
+
+    def h(req):
+        return httpx.Response(200, json={"rarity": "Ultra Rare", "pricing": {"tcgplayer": {"holofoil": {"marketPrice": 12.5}}}})
+    assert fetch_card("x", httpx.Client(transport=httpx.MockTransport(h))) == ((1250, "holofoil"), "Ultra Rare")
+    assert fetch_card("x", httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(404)))) is None

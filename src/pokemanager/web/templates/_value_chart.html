@@ -1,7 +1,10 @@
-{#- Value chart. Vars: chart_id, chart_url (no ?range), chart_height (px), chart_value (initial cents, optional). -#}
+{#- Value chart. Vars: chart_id, chart_url (may carry a query; `range` is appended), chart_height (px),
+    chart_value (initial cents, optional), chart_scope (label when the chart covers part of the collection, optional). -#}
 <div class="panel chart" id="{{ chart_id }}" data-url="{{ chart_url }}">
   <div class="chart-value">{{ chart_value | money if chart_value is not none else "" }}</div>
+  <div class="muted chart-scope"{{ "" if chart_scope else " hidden" }}>{{ chart_scope or "" }}</div>
   <div class="chart-change muted"><span class="range-change"></span> <span class="day-change"></span></div>
+  <div class="chart-change muted market-change" hidden></div>
   <div class="row ranges" role="group" aria-label="Time range">
     {% for key in ["1W", "1M", "3M", "1Y", "All"] %}
     <button type="button" class="range{{ ' selected' if key == '1M' else '' }}" data-range="{{ key }}">{{ key }}</button>
@@ -18,7 +21,7 @@
   function token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   var last = null, LABELS = {"1W": "past week", "1M": "past month", "3M": "past 3 months",
     "1Y": "past year", "All": "all time"};
-  var chart = null;
+  var chart = null, ranges = null;  // every range from the last fetch: switching ranges needs no request
   function money(c) { return (c < 0 ? "-" : "") + "$" + (Math.abs(c) / 100).toLocaleString("en-US",
     {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
   function change(cents, pct, suffix) {
@@ -43,10 +46,17 @@
     root.querySelector(".chart-msg").hidden = true;
     root.querySelector(".chart-area").hidden = false;
     root.querySelector(".chart-value").textContent = money(d.end_cents);
-    root.querySelector(".range-change").innerHTML = change(d.change_cents, d.change_pct, LABELS[d.range] || "");
-    root.querySelector(".day-change").innerHTML = change(d.day_change_cents, d.day_change_pct, "today");
+    var scope = root.querySelector(".chart-scope");
+    scope.textContent = d.scope || ""; scope.hidden = !d.scope;
+    // The headline follows the line (cards added count); the market move alone goes on its own line.
+    root.querySelector(".range-change").innerHTML = change(d.total_change_cents, d.total_change_pct, LABELS[d.range] || "");
+    root.querySelector(".day-change").innerHTML = change(d.day_total_change_cents, d.day_total_change_pct, "today");
+    var mk = root.querySelector(".market-change");
+    mk.hidden = !d.added_cents;
+    mk.innerHTML = d.added_cents ? "Market move " + change(d.change_cents, d.change_pct, "") + "· cards added +"
+      + money(d.added_cents) : "";
     last = d;
-    var color = token((d.change_cents || 0) >= 0 ? "--good" : "--bad"), su = d.sample_until;
+    var color = token((d.total_change_cents || 0) >= 0 ? "--good" : "--bad"), su = d.sample_until;
     var muted = token("--muted"), grid = token("--line");
     var hasSample = !!su && pts.some(function (p) { return p.date <= su && p.cents !== null; });
     var cap = root.querySelector(".chart-caption");
@@ -79,10 +89,11 @@
     root.querySelectorAll("button.range").forEach(function (b) {
       b.classList.toggle("selected", b.dataset.range === key);
     });
-    fetch(root.dataset.url + "?range=" + encodeURIComponent(key), {credentials: "same-origin",
+    if (ranges && ranges[key] && window.Chart) { draw(ranges[key]); return; }
+    fetch(root.dataset.url + (root.dataset.url.indexOf("?") >= 0 ? "&" : "?") + "range=" + encodeURIComponent(key), {credentials: "same-origin",
       headers: {"Accept": "application/json"}})
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { if (!window.Chart) throw new Error("no chart"); draw(d); })
+      .then(function (d) { if (!window.Chart) throw new Error("no chart"); ranges = d.ranges || null; draw(d); })
       .catch(function () { message("Couldn't load prices"); });
   }
   root.querySelectorAll("button.range").forEach(function (b) {

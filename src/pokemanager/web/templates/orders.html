@@ -4,14 +4,14 @@
 <h1>Shop orders</h1>
 <p class="muted">PokeManager Shop purchases can be returned within 30 days. Community marketplace buys are final sale.</p>
 {% for o in orders %}
-<div class="panel">
+<div class="panel" id="order-{{ o.order_id }}">
   <h2 style="margin:0 0 8px;font-size:17px">Order {{ o.order_id }} <span class="muted" style="font-weight:normal">· {{ o.ordered_at }}</span></h2>
-  <table>
+  <table class="order-items">
     {% for it in o["items"] %}
     <tr>
       <td>{{ it.name }}{% if it.is_graded %} <span class="chip">graded</span>{% endif %}{% if it.is_opened %} <span class="chip">opened</span>{% endif %}</td>
       <td class="num">{{ it.price_cents | money }}</td>
-      <td>
+      <td class="actions">
         {% if it.returned %}<span class="muted">Returned</span>
         {% else %}
         <form class="row" hx-post="/orders/{{ o.order_id }}/{{ it.item_id }}/return" hx-swap="outerHTML">
@@ -29,4 +29,11 @@
 {% else %}
 <p class="muted">No Shop orders yet.</p>
 {% endfor %}
+<style>
+  /* One narrow, right-aligned action column per table, with same-width selects, so every Return button lines up. */
+  .order-items td.num { width:1%; white-space:nowrap; }
+  .order-items td.actions { width:1%; white-space:nowrap; text-align:right; }
+  .order-items td.actions form { justify-content:flex-end; flex-wrap:nowrap; }
+  .order-items td.actions select { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); width:190px; }
+</style>
 {% endblock %}

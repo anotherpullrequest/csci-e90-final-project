@@ -230,6 +230,10 @@ class DecisionsRepo(_Repo):
         rows = _query_all(self.table, KeyConditionExpression=Key("pk").eq(f"user#{user_sub}"))
         return [from_ddb(r) for r in rows]
 
+    def recent(self, user_sub: str, limit: int = 30) -> list[dict]:
+        """One user's decision rows, newest first (for the Live tab's history)."""
+        return sorted(self._user_rows(user_sub), key=lambda r: (int(r["ts"]), r["sk"]), reverse=True)[:limit]
+
     def all_rows(self) -> list[dict]:
         return [from_ddb(r) for r in _scan_all(self.table) if str(r["pk"]).startswith("user#")]
 

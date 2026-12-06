@@ -81,7 +81,7 @@ class PipelineStack(cdk.Stack):
             self, "RefreshPrices", code=image("refresh_prices_handler"),
             architecture=lambda_.Architecture.ARM_64, memory_size=512, timeout=cdk.Duration.minutes(10),
             environment=env, retry_attempts=0)  # Scheduler invokes async; a failed day must not re-run 3x
-        tables["catalog"].grant_read_data(refresh)
+        tables["catalog"].grant_read_write_data(refresh)  # set_rarity
         tables["prices"].grant_read_write_data(refresh)
         tables["price_history"].grant_read_write_data(refresh)
         scheduler.Schedule(self, "DailyPriceRefresh",

@@ -6,7 +6,7 @@
   {% if not has_items %}<div><span class="muted">Total raw value</span> <strong>{{ total_cents | money }}</strong></div>{% endif %}
 </div>
 {% if has_items %}
-{% with chart_id="chart-portfolio", chart_url="/api/portfolio", chart_height=260, chart_value=total_cents %}
+{% with chart_id="chart-portfolio", chart_url="/api/portfolio" ~ ("?filter=" ~ (selected | urlencode) if selected else ""), chart_height=260, chart_value=chart_total %}
 {% include "_value_chart.html" %}
 {% endwith %}
 <form class="filters row" method="get" action="/" id="filters">
@@ -27,6 +27,12 @@
     Show missing
   </label>
   {% if not view.selected_set %}<span class="muted">Pick a set to see what's missing</span>{% endif %}
+  <label class="sr-only" for="sort">Sort cards</label>
+  <select name="sort" id="sort" title="Order of the cards inside each set">
+    <option value="number"{{ " selected" if view.sort == "number" }}>Sort: card number</option>
+    <option value="value"{{ " selected" if view.sort == "value" }}>Sort: value, high to low</option>
+    <option value="rarity"{{ " selected" if view.sort == "rarity" }}>Sort: rarity, rarest first</option>
+  </select>
   <noscript><button class="btn secondary" type="submit">Go</button></noscript>
 </form>
 <script>
@@ -57,7 +63,7 @@
       {% set name = t.card.name if t.card else t.item.card_id %}
       {% if t.missing %}
       <div class="tile missing">
-        {% if t.image %}<img src="{{ t.image }}" alt="{{ name }} (missing)" loading="lazy">{% endif %}
+        {% if t.image %}<img src="{{ t.image }}" alt="{{ name }} (missing)" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'ph', textContent: 'No image'}))">{% endif %}
         <div class="name">{{ name }}</div>
         <div class="muted">#{{ t.card.local_id }}</div>
         {% if t.for_sale_cents %}<a class="small" href="/marketplace?q={{ name | urlencode }}">For sale from {{ t.for_sale_cents | money }}</a>
@@ -65,9 +71,9 @@
       </div>
       {% else %}
       <a class="tile" href="/cards/{{ t.item.item_id }}">
-        {% if t.image %}<img src="{{ t.image }}" alt="{{ name }}" loading="lazy">{% endif %}
+        {% if t.image %}<img src="{{ t.image }}" alt="{{ name }}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'ph', textContent: 'No image'}))">{% endif %}
         <div class="name">{{ name }}</div>
-        <div class="muted">{% if t.card %}#{{ t.card.local_id }}{% else %}{{ t.item.card_id }}{% endif %}</div>
+        <div class="muted">{% if t.card %}#{{ t.card.local_id }}{% if t.card.rarity %} · {{ t.card.rarity }}{% endif %}{% else %}{{ t.item.card_id }}{% endif %}</div>
         <div>{{ t.raw_cents | money }}</div>
       </a>
       {% endif %}

@@ -9,7 +9,7 @@
   <tr><td>{{ r.ts | int | datetime }}</td><td>{{ emails.get(r.user_sub, r.user_sub) }}</td>
       <td>{{ r.agent_inputs.order_id }} · {{ r.agent_inputs.item_id }}</td>
       <td>{{ r.rules_matched | map("replace", "_", "-") | join(", ") }}</td>
-      <td><a href="/admin/activity/{{ r.user_sub }}/{{ r.session_id }}#call-{{ r.sk }}">Review →</a></td></tr>
+      <td><a href="/admin/activity/{{ r.user_sub }}/{{ r.session_id }}?decision=needs-approval#call-{{ r.sk }}">Review →</a></td></tr>
   {% else %}<tr><td colspan="5" class="muted">Nothing waiting for review.</td></tr>{% endfor %}
 </table>
 {% endblock %}

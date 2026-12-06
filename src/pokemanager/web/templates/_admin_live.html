@@ -1,0 +1,13 @@
+{#- Keeps open "Why" panels open across the live refresh: every poll replaces #activity, so remember which
+    details were open by id before the swap and reopen them after. Sits outside #activity so it isn't re-run. -#}
+<script>
+(function () {
+  var open = [];
+  document.body.addEventListener("htmx:beforeSwap", function () {
+    open = Array.prototype.map.call(document.querySelectorAll("#activity details.why[open]"), function (d) { return d.id; });
+  });
+  document.body.addEventListener("htmx:afterSwap", function () {
+    open.forEach(function (id) { var d = document.getElementById(id); if (d) d.open = true; });
+  });
+})();
+</script>

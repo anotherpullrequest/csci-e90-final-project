@@ -92,3 +92,11 @@ def test_inventory_delete(repos):
         repos.inventory.add(InventoryItem("u", i, "c", None, None, "2026-11-01T00:00:00Z"))
     repos.inventory.delete("u", "a")
     assert [i.item_id for i in repos.inventory.list("u")] == ["b"]
+
+
+def test_catalog_get_many(repos):
+    from pokemanager.models import CatalogCard
+    repos.catalog.put_many([CatalogCard("x1", "A", "s", "S", "1", 2, None), CatalogCard("x2", "B", "s", "S", "2", 2, None)])
+    got = repos.catalog.get_many(["x1", "x2", "missing"])
+    assert set(got) == {"x1", "x2"} and got["x2"].name == "B"
+    assert repos.catalog.get_many([]) == {}

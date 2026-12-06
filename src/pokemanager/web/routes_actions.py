@@ -6,7 +6,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from pokemanager.gateway.rules import kebab
+from pokemanager.gateway.rules import RULE_TEXT, kebab
 from pokemanager.models import User
 from pokemanager.web.app import money
 from pokemanager.web.auth import current_user
@@ -21,7 +21,10 @@ EXPIRED = "This confirmation expired; ask again."
 
 def outcome_html(tool: str, args: dict, out: ToolOutcome, amount_cents: int | None = None) -> str:
     if out.decision == "deny":
-        return f'<div class="tool deny">Not allowed: {html.escape(kebab(out.rule))}</div>'
+        rule = kebab(out.rule)
+        why = RULE_TEXT.get((out.rule or "").replace("-", "_"))  # the plain sentence; the id stays for the audit trail
+        tail = f' <span class="rule">{html.escape(rule)}</span>' if why else ""
+        return f'<div class="tool deny">Not allowed: {html.escape(why or rule)}{tail}</div>'
     if out.decision == "error":
         return '<div class="tool err">That didn\'t work. Try again in a moment.</div>'
     r = out.result or {}
