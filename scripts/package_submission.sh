@@ -15,7 +15,7 @@ git ls-files -co --exclude-standard -z \
 
 # Input data and built documents that live outside the tracked tree.
 [ -d spikes/vision/samples ] && zip -q "$OUT" spikes/vision/samples/*.jpg
-for f in build/final-project-document.pdf build/demo-walkthrough.pdf build/cheat-sheet.pdf; do
+for f in build/final-project-document.pdf build/demo-walkthrough.pdf build/cheat-sheet.pdf build/cheat-sheet-summary.pdf; do
   [ -f "$f" ] && zip -q "$OUT" "$f"
 done
 

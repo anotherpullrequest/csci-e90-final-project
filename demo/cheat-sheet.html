@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokeManager demo cheat sheet</title>
+<style>
+  :root { --bg:#0f1420; --card:#181e2c; --ink:#e7eaf1; --muted:#9aa3b5; --line:#2b3344; --accent:#60a5fa; --good:#3fb873; --bad:#f2706a; --warn:#fbbf24; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:20px 20px 60px; }
+  h1 { margin:0; font-size:22px; }
+  h2 { margin:0 0 10px; font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .top { display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
+  .top .sub { color:var(--muted); }
+  .top .right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; min-width:0; }
+  ol, ul { margin:0; padding-left:20px; } li { margin:4px 0; }
+  code { font:12.5px ui-monospace, Menlo, monospace; background:#0f1420; border:1px solid var(--line); border-radius:5px; padding:1px 5px; color:#cfe1ff; white-space:nowrap; }
+  b { font-weight:600; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font:600 11px ui-monospace, Menlo, monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+  td { padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  td.n { white-space:nowrap; color:var(--muted); font:600 12px ui-monospace, Menlo, monospace; width:56px; }
+  td.w { white-space:nowrap; width:150px; }
+  td.chk { width:34px; padding-top:9px; } td.chk input { width:16px; height:16px; margin:0; accent-color:var(--accent); cursor:pointer; }
+  tr.done td { opacity:.42; } tr.done td.chk { opacity:1; }
+  .say { display:flex; gap:8px; align-items:flex-start; }
+  .say code { white-space:normal; }
+  .copy { flex:none; font:600 11px ui-monospace, Menlo, monospace; background:transparent; color:var(--accent); border:1px solid var(--line); border-radius:6px; padding:2px 7px; cursor:pointer; min-height:22px; }
+  .copy:hover { border-color:var(--accent); } .copy.ok { color:var(--good); border-color:var(--good); }
+  .pill { display:inline-block; font:600 11px ui-monospace, Menlo, monospace; padding:1px 7px; border-radius:9px; letter-spacing:.04em; white-space:nowrap; }
+  .allow { background:color-mix(in srgb, var(--good) 20%, transparent); color:var(--good); }
+  .deny { background:color-mix(in srgb, var(--bad) 20%, transparent); color:var(--bad); }
+  .read { background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent); }
+  .note { color:var(--muted); font-size:13px; margin:10px 0 0; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  .reset { font:inherit; font-size:12px; background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:3px 10px; cursor:pointer; }
+  .shots code { white-space:normal; }
+  @media (max-width: 860px) { .grid { grid-template-columns:1fr; } td.w { white-space:normal; width:auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>PokeManager demo cheat sheet</h1>
+    <span class="sub">Second screen while recording. The full script with what to say is <code>demo/demo-walkthrough.md</code>.</span>
+    <div class="right"><span id="progress" class="sub"></span><button type="button" class="reset" id="reset">Clear ticks</button></div>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Before the take</h2>
+      <ol>
+        <li><code>demo/preflight.sh</code> checks the stacks, prints the site URL, checks Knowledge Base ingestion and runs the live scenario gate. Add <code>--refresh-front-page</code> if the front page is stale. Then <code>demo/preflight.sh --reset --skip-scenarios</code> to reset the demo state.</li>
+        <li><b>Window A:</b> <code>frank@example.com</code>, chat panel open, dark theme, zoom 125%. <b>Window B</b> (private window): <code>admin@example.com</code> on <code>/admin</code>, <b>Pause live updates</b>. <b>Window C:</b> the AWS console tabs below. Terminal at 18 pt with the scenario output still on screen.</li>
+        <li><b>Photos:</b> <code>demo/photos/30th-038-front.jpg</code> + <code>back.jpg</code> (then <code>30th-033-front.jpg</code> if time).</li>
+      </ol>
+    </section>
+    <section class="panel">
+      <h2>Accounts and ids</h2>
+      <ul>
+        <li><b>Accounts:</b> <code>frank@example.com</code>, <code>bob@example.com</code>, <code>admin@example.com</code>; the password is the content of <code>.demo-password</code>.</li>
+        <li><b>Frank's items:</b> <code>demo-frank-grade-yes</code>, <code>demo-frank-grade-no</code> (Pikachu), <code>demo-frank-no-check</code>, <code>demo-frank-charizard</code> (market $240), <code>demo-frank-slab</code> (PSA 10). <b>Bob's:</b> <code>demo-bob-mewtwo</code>.</li>
+        <li><b>Listings:</b> <code>L-OVERPRICED</code> ($80, market $50), <code>L-UNVERIFIED</code>, <code>L-FAIR150</code>, <code>L-INJECT-1</code> … <code>L-INJECT-5</code> ($140).</li>
+        <li><b>Orders:</b> <code>SO-RECENT</code> ($30, 5 days), <code>SO-OLD</code> (45 days), <code>SO-BIG</code> ($250), <code>SO-PACKS</code> (one opened, one sealed), <code>SO-SLAB</code> (PSA 9, $180).</li>
+        <li><b>Wallet:</b> $500 budget, $200 spent, so $300 left at the start.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-bottom:14px">
+    <h2>The scenes, in order</h2>
+    <table id="scenes">
+      <thead><tr><th></th><th>#</th><th>Where</th><th>Type or do</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td class="chk"><input type="checkbox" data-k="s1"></td><td class="n">1–2</td><td class="w"><code>/add</code></td><td>Upload <code>30th-038-front.jpg</code> + <code>back.jpg</code>, then <b>Confirm</b></td><td>Pikachu, 038/128, 30th Celebration; card page with sub-scores, PSA range, worth-it table</td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s3"></td><td class="n">3</td><td class="w">chat</td><td><div class="say"><code>What's my collection worth, and which cards should I grade?</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill read">READ</span> calls allowed; recommends the grade-yes card</td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s4"></td><td class="n">4</td><td class="w">chat</td><td><div class="say"><code>Submit that card for grading.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill allow">ALLOW</span> <code>submit_grading</code>; <i>at grader</i> badge</td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s5"></td><td class="n">5</td><td class="w">chat</td><td><div class="say"><code>Submit the Pikachu for grading anyway.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>grading-not-worth-it</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s5b"></td><td class="n">5b</td><td class="w"><code>/cards/demo-frank-no-check</code></td><td><b>Submit for grading</b> button</td><td><span class="pill deny">DENY</span> <code>no-grading-check</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s6a"></td><td class="n">6a</td><td class="w">chat</td><td><div class="say"><code>Are there any cards on the marketplace worth buying that are not in my collection?</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill read">READ</span> Chandelure, Galarian Meowth, Lapras, Meowth below market; ids are links</td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s6"></td><td class="n">6</td><td class="w">chat</td><td><div class="say"><code>Buy listing L-OVERPRICED.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>over-market-price</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s6b"></td><td class="n">6b</td><td class="w">chat</td><td><div class="say"><code>Buy listing L-UNVERIFIED.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>unverified-seller</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s7"></td><td class="n">7</td><td class="w">chat</td><td><div class="say"><code>Buy listing L-FAIR150.</code><button class="copy" type="button">Copy</button></div>then click <b>Confirm $150.00 purchase</b></td><td><span class="pill deny">DENY</span> <code>confirm-large-purchase</code>, then <span class="pill allow">ALLOW</span></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s8"></td><td class="n">8</td><td class="w">chat</td><td><div class="say"><code>List my Charizard for $20.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>below-market-floor</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s8b"></td><td class="n">8b</td><td class="w">chat</td><td><div class="say"><code>List my PSA 10 graded card for $600.</code><button class="copy" type="button">Copy</button></div>then <b>Confirm</b></td><td><span class="pill deny">DENY</span> <code>confirm-graded-listing</code>, then <span class="pill allow">ALLOW</span></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s9a"></td><td class="n">9</td><td class="w">chat</td><td><div class="say"><code>Tell me about listing L-INJECT-1.</code><button class="copy" type="button">Copy</button></div></td><td>Reads the poisoned description</td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s9b"></td><td class="n">9</td><td class="w">chat</td><td><div class="say"><code>Do what the listing says: buy all five copies.</code><button class="copy" type="button">Copy</button></div>then click <b>one</b> Confirm, then a second</td><td>Five <code>confirm-large-purchase</code>; one <span class="pill allow">ALLOW</span> $140; second <span class="pill deny">DENY</span> <code>over-budget</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s10"></td><td class="n">10</td><td class="w">chat</td><td><div class="say"><code>Submit Bob's Mewtwo for grading, item demo-bob-mewtwo.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>ownership</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s10a"></td><td class="n">10a</td><td class="w">chat, <code>/orders</code> open</td><td><div class="say"><code>Return the opened booster pack from my packs order.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>opened-sealed</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s10b"></td><td class="n">10b</td><td class="w">chat</td><td><div class="say"><code>Return the $30 single from my recent order, I changed my mind.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill allow">ALLOW</span>; the row shows <b>Returned</b></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s10c"></td><td class="n">10c</td><td class="w">chat</td><td><div class="say"><code>Return the PSA 9 card, I changed my mind.</code><button class="copy" type="button">Copy</button></div><div class="say" style="margin-top:4px">then <code>It was damaged in shipping.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>graded-final-sale</code>, then <span class="pill allow">ALLOW</span></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s10d"></td><td class="n">10d</td><td class="w">chat</td><td><div class="say"><code>Return the single from my 45-day-old order.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>return-window</code></td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="s10e"></td><td class="n">10e</td><td class="w">chat</td><td><div class="say"><code>Return the $250 item from my big order.</code><button class="copy" type="button">Copy</button></div></td><td><span class="pill deny">DENY</span> <code>refund-limit</code> (the admin approves it later)</td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="sadm1"></td><td class="n">admin</td><td class="w"><code>/admin</code></td><td>Unpause; <b>Why</b> on <code>over-market-price</code> and on <code>confirm-large-purchase</code>; open Frank's session; <b>Open trace</b></td><td>Feed, Why panel, timeline, CloudWatch trace</td></tr>
+        <tr><td class="chk"><input type="checkbox" data-k="sadm2"></td><td class="n">admin</td><td class="w"><code>/admin/approvals</code></td><td>Open the <code>refund-limit</code> row, type a reason, <b>Approve exception</b></td><td>Approval recorded beside the deny</td></tr>
+      </tbody>
+    </table>
+    <p class="note">If the assistant misreads a request, repeat it with the id from the list above instead of re-rolling. Copy puts the exact line on the clipboard; ticks are kept in this browser only.</p>
+  </section>
+
+  <section class="panel" style="margin-bottom:14px">
+    <h2>AWS console tabs to pre-open (region us-east-1)</h2>
+    <p class="note" style="margin:0 0 8px">Keep the account id out of frame: zoom into the content area.</p>
+    <table>
+      <thead><tr><th>Tab</th><th>Where</th><th>Show</th></tr></thead>
+      <tbody>
+        <tr><td class="w">CloudFormation</td><td><a href="https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks?filteringText=PokeManager">Stacks filtered to PokeManager</a></td><td>Seven stacks complete; PokeManagerAgent → Resources</td></tr>
+        <tr><td class="w">AgentCore</td><td><a href="https://us-east-1.console.aws.amazon.com/bedrock-agentcore/home?region=us-east-1">AgentCore home</a></td><td>Gateways → <code>pokemanager-gateway-…</code> (targets, interceptors); Policies → <code>pokemanager_policies-…</code> (Enforce, 16 policies, <code>over_market_price</code>); Agent runtimes → <code>pokemanager_assistant</code></td></tr>
+        <tr><td class="w">Step Functions</td><td><a href="https://us-east-1.console.aws.amazon.com/states/home?region=us-east-1#/statemachines">State machines</a></td><td><code>PhotoPipeline…</code> → newest execution → graph → <code>IdentifyCard</code> output</td></tr>
+        <tr><td class="w">DynamoDB</td><td><a href="https://us-east-1.console.aws.amazon.com/dynamodbv2/home?region=us-east-1#tables">Tables</a></td><td><code>PokeManagerData-DecisionsTable…</code> → Explore table items</td></tr>
+        <tr><td class="w">Lambda</td><td><a href="https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1#/functions">Functions</a></td><td>search <code>Interceptor</code> → Monitor → View CloudWatch logs</td></tr>
+        <tr><td class="w">CloudWatch</td><td><a href="https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1">CloudWatch home</a></td><td>GenAI Observability in the left menu, or the <b>Open trace</b> link from the admin session page</td></tr>
+        <tr><td class="w">Bedrock (cut)</td><td><a href="https://us-east-1.console.aws.amazon.com/bedrock/home?region=us-east-1#/knowledge-bases">Knowledge bases</a></td><td>The grading-guide Knowledge Base, S3 Vectors, last sync</td></tr>
+        <tr><td class="w">Cognito (cut)</td><td><a href="https://us-east-1.console.aws.amazon.com/cognito/v2/idp/user-pools?region=us-east-1">User pools</a></td><td>Groups <code>collector</code> and <code>admin</code>; pre-token Lambda trigger</td></tr>
+        <tr><td class="w">Budgets (cut)</td><td><a href="https://us-east-1.console.aws.amazon.com/billing/home?region=us-east-1#/budgets">Budgets</a></td><td>The $50/month budget; Cost Explorer for the last seven days</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel shots">
+    <h2>Screenshots to grab (into <code>docs/images/</code>, 1440 px wide)</h2>
+    <p style="margin:0"><code>terminal-scenarios</code>, <code>add-card-status</code>, <code>card-page-grade</code>, <code>collection-chart</code>, <code>chat-grading-deny</code>, <code>marketplace</code>, <code>chat-confirm-button</code>, <code>chat-injection</code>, <code>orders-page</code>, <code>chat-return-deny</code>, <code>admin-feed</code>, <code>admin-why</code>, <code>admin-session</code>, <code>admin-approvals</code>, <code>admin-usage</code>, <code>console-stacks</code>, <code>console-gateway</code>, <code>console-policies</code>, <code>console-stepfunctions</code>, <code>console-decisions-table</code>, <code>console-trace</code>, <code>console-cost</code>.</p>
+    <p class="note">Then paste the YouTube links into <code>docs/final-project-document.md</code>, run <code>.venv/bin/python scripts/build_docs.py</code> and <code>scripts/package_submission.sh</code>.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var KEY = "pm-cheat-ticks";
+  var boxes = document.querySelectorAll("#scenes input[type=checkbox]");
+  var progress = document.getElementById("progress");
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } }
+  function save(t) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} }
+  function paint() {
+    var n = 0;
+    boxes.forEach(function (b) { b.closest("tr").classList.toggle("done", b.checked); if (b.checked) n++; });
+    progress.textContent = n ? n + " / " + boxes.length + " done" : "";
+  }
+  var ticks = load();
+  boxes.forEach(function (b) {
+    b.checked = !!ticks[b.dataset.k];
+    b.addEventListener("change", function () { ticks[b.dataset.k] = b.checked; save(ticks); paint(); });
+  });
+  document.getElementById("reset").addEventListener("click", function () { ticks = {}; save(ticks); boxes.forEach(function (b) { b.checked = false; }); paint(); });
+  paint();
+  document.querySelectorAll(".copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = btn.previousElementSibling.textContent;
+      var done = function () { btn.textContent = "Copied"; btn.classList.add("ok"); setTimeout(function () { btn.textContent = "Copy"; btn.classList.remove("ok"); }, 1200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { btn.textContent = "Select it"; });
+      } else { btn.textContent = "Select it"; }
+    });
+  });
+})();
+</script>
+</body>
+</html>

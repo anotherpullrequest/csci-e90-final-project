@@ -1,4 +1,4 @@
-"""Render docs/final-project-document.md, demo/demo-walkthrough.md and demo/cheat-sheet.md to HTML and PDF in build/.
+"""Render docs/final-project-document.md and the demo documents (walkthrough, cheat sheets) to HTML and PDF in build/.
 
 Usage: .venv/bin/python scripts/build_docs.py [markdown files...]
 Needs the `markdown` package (uv pip install markdown) and Google Chrome for the PDF step.
@@ -72,7 +72,7 @@ def to_pdf(html_path: Path) -> Path | None:
 
 def main(argv: list[str]) -> None:
     files = [Path(a) for a in argv] or [DOCS / "final-project-document.md", ROOT / "demo" / "demo-walkthrough.md",
-                                        ROOT / "demo" / "cheat-sheet.md"]
+                                        ROOT / "demo" / "cheat-sheet.md", ROOT / "demo" / "cheat-sheet-summary.md"]
     for f in files:
         html = render(f)
         pdf = to_pdf(html)

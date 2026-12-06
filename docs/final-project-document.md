@@ -9,8 +9,8 @@ never talk its way past a rule, and an admin watches every decision live and can
 
 **Videos**
 
-- 8+ minute presentation: `<YouTube link>`
-- 2–3 minute summary: `<YouTube link>`
+- 8+ minute presentation: https://youtu.be/jBzotYeTY_k
+- 2–3 minute summary: https://www.youtube.com/watch?v=QIf3sThz6jk
 
 **Source code:** https://github.com/anotherpullrequest/csci-e90-final-project (also submitted as a zip).
 
