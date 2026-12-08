@@ -14,3 +14,4 @@ cdk.out/
 .demo-password
 .DS_Store
 build/
+images_to_upload/
