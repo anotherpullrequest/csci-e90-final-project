@@ -15,6 +15,8 @@ to the Gateway's MCP tool calls, and an admin watches every decision live, opens
 
 **Source code:** https://github.com/anotherpullrequest/csci-e90-final-project (also submitted as a zip).
 
+**Live site:** https://d17jm4pac3ry2b.cloudfront.net (the public front page, the architecture and about pages and the demo accounts; the deployment will be taken down after December 19, 2026).
+
 **Built with:** the code, infrastructure and documentation were co-built with Claude Code, mostly on Claude Opus 5.5, with me as architect and product owner (see section 8).
 
 **Technologies and services used**

@@ -75,6 +75,7 @@ img { display:block; max-width:100%; max-height: 9.1in; object-fit: contain; bor
 .note b, .note strong { color: var(--ink); }
 .links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }
 .links div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; break-inside: avoid; }
+.links .wide { grid-column: 1 / -1; }
 .links .tag { display: inline-block; font-size: 7.5pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
               padding: 2px 8px; border-radius: 999px; margin-bottom: 4px; background: #CCFBF1; color: #115E59; }
 .links ul, .links p { margin: 0; font-size: 9.3pt; }
@@ -111,9 +112,11 @@ def style(body: str, stem: str) -> str:
         rest = re.sub(r'^(\s*)<p>', r'\1<p class="lead">', rest, count=1)
         body = hero + rest
         # Videos + Source code + Built with -> two link boxes and a note
-        body = re.sub(r'<p><strong>Videos</strong></p>\s*<ul>(.*?)</ul>\s*<p><strong>Source code:</strong>(.*?)</p>',
+        body = re.sub(r'<p><strong>Videos</strong></p>\s*<ul>(.*?)</ul>\s*<p><strong>Source code:</strong>(.*?)</p>'
+                      r'\s*<p><strong>Live site:</strong>(.*?)</p>',
                       r'<div class="links"><div><span class="tag">Videos</span><ul>\1</ul></div>'
-                      r'<div><span class="tag">Source code</span><p>\2</p></div></div>', body, count=1, flags=re.DOTALL)
+                      r'<div><span class="tag">Source code</span><p>\2</p></div>'
+                      r'<div class="wide"><span class="tag">Live site</span><p>\3</p></div></div>', body, count=1, flags=re.DOTALL)
         body = re.sub(r'<p><strong>Built with:</strong>(.*?)</p>', r'<div class="note"><b>Built with.</b>\1</div>', body, count=1, flags=re.DOTALL)
     body = re.sub(r'<h2[^>]*>(\d+)\.\s*(.*?)</h2>', r'<h2><span class="n">\1</span>\2</h2>', body)
     # verdict words at the start of a table cell become colored pills, as in the proposal's scene table
