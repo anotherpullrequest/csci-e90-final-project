@@ -20,6 +20,15 @@ TRACE_URL = ("https://console.aws.amazon.com/cloudwatch/home?region={region}"
 _EMAILS: dict = {"at": 0, "map": {}}
 
 
+def trace_root(header: str) -> str:
+    """The X-Ray trace id out of an X-Amzn-Trace-Id header ("Self=…;Root=1-…;Parent=…;Sampled=1" or "Root=1-…")."""
+    for part in header.split(";"):
+        k, _, v = part.strip().partition("=")
+        if k == "Root" and v:
+            return v
+    return header
+
+
 def user_emails(request: Request) -> dict:
     """sub → email from Cognito, cached 60 s. Emails are joined here, never stored in decision rows."""
     if time.time() - _EMAILS["at"] > 60:
@@ -64,7 +73,8 @@ def decorate(r: dict, overrides: dict, region: str) -> dict:
             "rule_text": RULE_TEXT.get(r.get("rule_id") or "", ""),
             "also": [m for m in (r.get("rules_matched") or []) if m != r.get("rule_id")],
             "override": overrides.get(r.get("sk", "")),
-            "trace_url": TRACE_URL.format(region=region, trace=r["trace_id"]) if r.get("trace_id") else None,
+            "trace_id": trace_root(r["trace_id"]) if r.get("trace_id") else None,
+            "trace_url": TRACE_URL.format(region=region, trace=trace_root(r["trace_id"])) if r.get("trace_id") else None,
             "time": time.strftime("%H:%M:%S", time.gmtime(int(r["ts"])))}
 
 

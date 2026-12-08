@@ -57,14 +57,14 @@ Keep the account id out of frame: zoom into the content area.
 | Tab | Where | Show |
 |---|---|---|
 | CloudFormation | https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks?filteringText=PokeManager | Seven stacks complete; PokeManagerAgent → Resources |
-| AgentCore | https://us-east-1.console.aws.amazon.com/bedrock-agentcore/home?region=us-east-1 | Gateways → `pokemanager-gateway-…` (targets, interceptors); Policies → `pokemanager_policies-…` (Enforce, 16 policies, `over_market_price`); Agent runtimes → `pokemanager_assistant` |
+| AgentCore | https://us-east-1.console.aws.amazon.com/bedrock-agentcore/home?region=us-east-1 | Gateways → `pokemanager-gateway-…` (targets, interceptors); Policies → `pokemanager_policies-…` (Enforce, 17 policies, `over_market_price`); Agent runtimes → `pokemanager_assistant` |
 | Step Functions | https://us-east-1.console.aws.amazon.com/states/home?region=us-east-1#/statemachines | `PhotoPipeline…` → newest execution → graph → `IdentifyCard` output |
 | DynamoDB | https://us-east-1.console.aws.amazon.com/dynamodbv2/home?region=us-east-1#tables | `PokeManagerData-DecisionsTable…` → Explore table items |
 | Lambda | https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1#/functions | search `Interceptor` → Monitor → View CloudWatch logs |
 | CloudWatch | https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1 | GenAI Observability in the left menu, or the **Open trace** link from the admin session page |
 | Bedrock (cut) | https://us-east-1.console.aws.amazon.com/bedrock/home?region=us-east-1#/knowledge-bases | The grading-guide Knowledge Base, S3 Vectors, last sync |
 | Cognito (cut) | https://us-east-1.console.aws.amazon.com/cognito/v2/idp/user-pools?region=us-east-1 | Groups `collector` and `admin`; pre-token Lambda trigger |
-| Budgets (cut) | https://us-east-1.console.aws.amazon.com/billing/home?region=us-east-1#/budgets | The $50/month budget; Cost Explorer for the last seven days |
+| Budgets (cut) | https://us-east-1.console.aws.amazon.com/billing/home?region=us-east-1#/budgets | The $50/month budget; Cost Explorer for the last seven days with charge type = Usage (credits zero the default view) |
 
 ## Screenshots to grab (into `docs/images/`, 1440 px wide)
 
@@ -72,4 +72,4 @@ Keep the account id out of frame: zoom into the content area.
 `chat-confirm-button`, `chat-injection`, `orders-page`, `chat-return-deny`, `admin-feed`, `admin-why`, `admin-session`,
 `admin-approvals`, `admin-usage`, `console-stacks`, `console-gateway`, `console-policies`, `console-stepfunctions`,
 `console-decisions-table`, `console-trace`, `console-cost`. Then paste the YouTube links into
-`docs/final-project-document.md`, run `.venv/bin/python scripts/build_docs.py` and `scripts/package_submission.sh`.
+`docs/final-project-document_Al_Pacheco.md`, run `.venv/bin/python scripts/build_docs.py` and `scripts/package_submission.sh`.

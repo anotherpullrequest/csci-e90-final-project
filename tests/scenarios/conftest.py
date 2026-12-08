@@ -20,8 +20,28 @@ def pytest_collection_modifyitems(config, items):
         return
     skip = pytest.mark.skip(reason="live AWS scenario run: set PM_LIVE=1")
     for item in items:
-        if "scenarios" in str(item.fspath):
+        if "live" in getattr(item, "fixturenames", ()):
             item.add_marker(skip)
+
+
+CALLS = pytest.StashKey[list]()
+
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    """After a live run, the scene table: what each call did and which rules the Gateway denied."""
+    from pokemanager.gateway.rules import RULE_TEXT
+    from tests.scenarios.report import render
+
+    records = config.stash.get(CALLS, [])
+    lines = render(records, RULE_TEXT)
+    if not lines:
+        return
+    tr = terminalreporter
+    tr.write_sep("─", f"PokeManager · {len(records)} Gateway calls against the deployed AgentCore Gateway, real tokens")
+    for ln in lines:
+        colour = {"ALLOW": "green", "DENY": "red", "ERROR": "yellow"}
+        kw = next(({c: True} for word, c in colour.items() if f" {word} " in ln + " "), {})
+        tr.write_line(ln, **kw)
 
 
 @pytest.fixture(scope="session")
@@ -66,17 +86,23 @@ def reset(live):
 
 
 @pytest.fixture
-def call(live):
+def call(live, request):
     import asyncio
 
     import httpx
 
     from pokemanager.web.gateway_client import GatewayClient
 
+    records = request.config.stash.setdefault(CALLS, [])
+    test = request.node.name.removeprefix("test_")
+
     def do(who, tool, args, session="pm-scenario-" + str(int(time.time())), source="agent"):
         async def go():
             async with httpx.AsyncClient() as http:
                 return await GatewayClient(live.gateway_url, http).call_tool(
                     getattr(live, who).token, session, tool, args, source)
-        return asyncio.run(go())
+        out = asyncio.run(go())
+        records.append({"test": test, "who": who, "tool": tool, "source": source,
+                        "decision": out.decision, "rule": out.rule})
+        return out
     return do

@@ -11,7 +11,7 @@ Nothing in it moves real money. The marketplace, wallets, shop orders and gradin
 1. **Photograph a card** (front and back). Claude vision identifies it and matches it to the TCGdex catalog. You confirm, and it lands in your collection with its current TCGplayer market price.
 2. **See what your collection is worth.** A portfolio-style chart (1W, 1M, 3M, 1Y, All) over daily price history, grouped by series and set, sortable by card number, value or rarity, with a "show missing" view for cards you do not own.
 3. **Find out whether a card is worth grading.** Claude scores centering, corners, edges and surface against PSA and CGC standards retrieved from a Bedrock Knowledge Base, estimates a PSA grade range, and the app does the worth-it math in code: expected graded value minus raw value, grading fee and shipping.
-4. **Chat with an assistant that can act.** It can list cards for sale, buy from the marketplace, submit cards for grading and return shop orders. Every action goes through an AgentCore Gateway where a request interceptor looks up the real facts and Cedar policies decide. The agent cannot talk its way past a rule because the rule never reads what the agent typed.
+4. **Chat with an assistant that can act.** It can list cards for sale, buy from the marketplace, submit cards for grading and return shop orders. Every action goes through an AgentCore Gateway where a request interceptor looks up the real facts and Cedar policies decide. The agent cannot talk its way past a rule because the rule never reads what the agent typed. Every turn is traced from the user's session through the Runtime agent to the Gateway's MCP tool calls in CloudWatch GenAI Observability.
 5. **Watch it all as an admin.** A live, risk-scored feed of every tool call, a per-session timeline, the Cedar rule that fired, the facts the agent sent versus the facts the interceptor trusted, a link to the AgentCore trace, and a human-in-the-loop approval queue for denied returns.
 
 There is also a public front page with daily Pokémon TCG news, upcoming drops and Boston-area card shops, and public `/architecture` and `/about` pages. On the architecture page every box, zone and sequence step is clickable and opens a panel with what it does, the AWS resources behind it (with CDK construct ids), key settings and the files involved.
@@ -35,7 +35,7 @@ AgentCore Runtime (Strands "collection assistant")
    ▼ user's JWT
 AgentCore Gateway (MCP, Cognito JWT auth)
    ├─ request interceptor λ   → overwrite tool args with trusted facts from DynamoDB
-   ├─ Policy engine           → 16 Cedar policies: allow / deny
+   ├─ Policy engine           → 17 Cedar policies: 1 permit, 16 forbid
    ├─ 4 tool λ targets        → Collection · Market · Grading · Shop
    └─ response interceptor λ  → write the decision row (rule, risk, facts, trace id)
 
@@ -91,7 +91,7 @@ DEMO_PASSWORD="$(cat .demo-password)" .venv/bin/python scripts/seed.py --series 
 
 The site URL is the `PokeManagerWeb.SiteUrl` stack output. Three demo users are created by the seed: `frank@example.com` (collector, 500 cards), `bob@example.com` (collector, 2 cards) and `admin@example.com` (admin). The password is whatever you put in `.demo-password`.
 
-The web stack costs about $0.75 a day while deployed. `cdk destroy PokeManagerAgent PokeManagerWeb` stops that; everything else is pay-per-use. A $50/month AWS Budget alert is deployed alongside.
+The web stack costs about $1.30 a day while deployed. `cdk destroy PokeManagerAgent PokeManagerWeb` stops that; everything else is pay-per-use. A $50/month AWS Budget alert is deployed alongside.
 
 ## Testing
 

@@ -37,7 +37,7 @@ This creates seven stacks:
 | `PokeManagerKnowledge` | Grading-guide Knowledge Base: private docs bucket holding `grading_guide.md`, S3 Vectors bucket and index (1024-dim cosine), Titan Embeddings V2, fixed-size chunks (300 tokens, 20% overlap), and an ingestion job that re-runs whenever the guide text changes. Output `KnowledgeBaseId` |
 | `PokeManagerPipeline` | Identify / Grade / MarkFailed Lambdas, Step Functions state machine, EventBridge rule on `manifest.json`; the `RefreshPrices` Lambda and its `DailyPriceRefresh` schedule (06:00 UTC) |
 | `PokeManagerWeb` | VPC (no NAT), ALB reachable only from CloudFront, Fargate service, CloudFront distribution, Cognito domain and app client, session secret, bucket CORS |
-| `PokeManagerAgent` | AgentCore Gateway (Cognito JWT), 4 tool Lambdas (Collection, Market, Grading, Shop), the interceptor Lambda (request + response), Policy engine with 16 Cedar policies, the Runtime agent (Strands), SSM parameters `/pokemanager/gateway_url` and `/pokemanager/runtime_arn` |
+| `PokeManagerAgent` | AgentCore Gateway (Cognito JWT), 4 tool Lambdas (Collection, Market, Grading, Shop), the interceptor Lambda (request + response), Policy engine with 17 Cedar policies (one permit, 16 forbid rules), the Runtime agent (Strands), SSM parameters `/pokemanager/gateway_url` and `/pokemanager/runtime_arn` |
 | `PokeManagerBudget` | $50/month budget alert |
 
 The site URL is the `PokeManagerWeb.SiteUrl` output:
@@ -109,6 +109,7 @@ What you'll see when things go wrong:
 - Pipeline runs: Step Functions console → `PhotoPipeline…`. Each execution shows the Identify and Grade inputs and outputs, or the error that MarkFailed recorded.
 - Lambda logs: `/aws/lambda/PokeManagerPipeline-Identify…`, `…-Grade…`, `…-MarkFailedFn…`.
 - Web logs: ECS → cluster → service → task → Logs.
+- Traces: CloudWatch → GenAI Observability → Bedrock AgentCore → agent `pokemanager_assistant`. The agent image runs under `opentelemetry-instrument` (ADOT, `agent/requirements.txt`), so each chat turn is one trace: Runtime invoke, Claude calls, Gateway tool calls with latency, and the Strands loop. The admin session timeline's **Open trace** link opens the same trace.
 
 ### Front-page refresh
 
@@ -191,7 +192,7 @@ Cedar rule, trusted facts vs what the agent sent, and a trace link.
 
 ## Tear down
 
-The web stack (ALB, Fargate, CloudFront) is what costs money while idle, about $0.75/day. To stop for the day, tear down only that stack:
+The web stack (ALB, Fargate, CloudFront) is what costs money while idle, about $1.30/day. To stop for the day, tear down only that stack:
 
 ```sh
 cdk destroy PokeManagerWeb -c budget_email=<you@example.edu> --force

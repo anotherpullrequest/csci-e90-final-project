@@ -161,3 +161,11 @@ def test_session_filter_form_and_refresh_keep_the_query(admin):
     assert 'name="rule"' in page and '<option value="over_market_price"' in page
     assert 'hx-get="/admin/activity/frank/s1?decision=deny"' in page
     assert page.index('name="decision"') < page.index('id="activity"')  # the form is outside the swapped block
+
+
+def test_trace_link_uses_the_root_id_of_a_full_trace_header():
+    from pokemanager.web.routes_admin import trace_root
+    full = "Self=1-6b1735fe-2b189750051483f304a13546;Root=1-6b1735ef-63715e7f7fcaf9597b3c07f4;Parent=5284d829938566e9;Sampled=1"
+    assert trace_root(full) == "1-6b1735ef-63715e7f7fcaf9597b3c07f4"
+    assert trace_root("Root=1-6b173244-4de1524f1d275e2d5ec1b181") == "1-6b173244-4de1524f1d275e2d5ec1b181"
+    assert trace_root("1-abc-def") == "1-abc-def"

@@ -13,3 +13,4 @@ tests
 *.pdf
 build
 diagrams
+images_to_upload/
