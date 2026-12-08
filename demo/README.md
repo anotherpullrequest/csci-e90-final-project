@@ -11,5 +11,6 @@ Everything for recording the two CSCI E-90 videos, in the order you use it.
 | `knowledge-base/grading_guide.md` | A copy of the grading guide that the Knowledge Base indexes (`src/pokemanager/grading/grading_guide.md`), to open on camera when the Knowledge Base comes up |
 | `photos/` | Scene 1 uploads: the three 30th Celebration Pikachu phone photos (`30th-033/035/038-front.jpg`), `back.jpg` (one back serves all), and three TCGdex scans as fallback |
 
-The graded write-up is `docs/final-project-document.md`; `scripts/build_docs.py` renders it and the two demo documents to
-PDF in `build/`, and `scripts/package_submission.sh` makes the submission zip.
+The graded write-up is `docs/final-project-document_Al_Pacheco.md`; `scripts/build_docs.py` renders it and the two demo documents to
+PDF next to each markdown file (`docs/final-project-document_Al_Pacheco.pdf`, `demo/*.pdf`), and
+`scripts/package_submission.sh` makes the submission zip in `build/`.

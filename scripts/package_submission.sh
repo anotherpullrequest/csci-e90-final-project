@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the submission zip: source code, infrastructure, scripts, tests, docs, sample photos and the built PDFs.
+# Build the submission zip: source code, infrastructure, scripts, tests, docs with their PDFs, and sample photos.
 # Secrets (.env, .demo-password), virtualenvs, caches, cdk.out and spike build artifacts are never included.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,9 +13,9 @@ git ls-files -co --exclude-standard -z \
   | grep -zv -E '^(build/|.*\.pdf$|\.claude/|\.superpowers/|.*\.DS_Store$)' \
   | xargs -0 zip -q "$OUT"
 
-# Input data and built documents that live outside the tracked tree.
+# Input data that lives outside the tracked tree, and the PDFs built by scripts/build_docs.py next to their markdown.
 [ -d spikes/vision/samples ] && zip -q "$OUT" spikes/vision/samples/*.jpg
-for f in build/final-project-document.pdf build/demo-walkthrough.pdf build/cheat-sheet.pdf build/cheat-sheet-summary.pdf; do
+for f in docs/final-project-document_Al_Pacheco.pdf demo/demo-walkthrough.pdf demo/cheat-sheet.pdf demo/cheat-sheet-summary.pdf; do
   [ -f "$f" ] && zip -q "$OUT" "$f"
 done
 

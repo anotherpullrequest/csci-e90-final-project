@@ -1,7 +1,7 @@
 # Proposal
 
 The CSCI E-90 project proposal as submitted on 2026-11-17, and the material it was built from. The project it describes
-(a customer-support agent for a card store) became PokeManager; section 1.3 of `docs/final-project-document.md` and the
+(a customer-support agent for a card store) became PokeManager; section 1.3 of `docs/final-project-document_Al_Pacheco.md` and the
 site's About page explain what was kept and what changed.
 
 | File | What |

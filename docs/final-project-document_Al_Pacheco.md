@@ -5,29 +5,30 @@
 PokeManager is a Pokémon card collection manager where Claude on Amazon Bedrock identifies and pre-grades cards from
 photos, and an AI assistant on AgentCore can buy, sell, grade and return cards for you. Every assistant action passes
 through an AgentCore Gateway where an interceptor supplies the real facts and Cedar policies decide, so the model can
-never talk its way past a rule, and an admin watches every decision live and can approve exceptions.
+never talk its way past a rule; every chat turn is traced from the user's session through the AgentCore Runtime agent
+to the Gateway's MCP tool calls, and an admin watches every decision live, opens its trace, and can approve exceptions.
 
 **Videos**
 
 - 8+ minute presentation: https://youtu.be/jBzotYeTY_k
-- 2–3 minute summary: https://www.youtube.com/watch?v=QIf3sThz6jk
+- 2–3 minute summary: https://youtu.be/QIf3sThz6jk
 
 **Source code:** https://github.com/anotherpullrequest/csci-e90-final-project (also submitted as a zip).
 
-**Built with:** the code, infrastructure and documentation were co-built with Claude Code, mostly on Claude Opus 5.5, with me as architect and product owner (see §8).
+**Built with:** the code, infrastructure and documentation were co-built with Claude Code, mostly on Claude Opus 5.5, with me as architect and product owner (see section 8).
 
 **Technologies and services used**
 
 | Area | What |
 |---|---|
-| AI | Amazon Bedrock (Claude Sonnet 4.6 via the Converse API with tool schemas, for card identification and grading), Bedrock Knowledge Base on S3 Vectors with Titan Text Embeddings V2 (grading standards), Amazon Bedrock AgentCore Runtime (Strands agent), AgentCore Gateway (MCP, Cognito JWT auth, Lambda targets, request and response interceptors), AgentCore Policy (16 Cedar policies, enforce mode), AgentCore Observability (CloudWatch GenAI traces) |
+| AI | Amazon Bedrock (Claude Sonnet 4.6 via the Converse API with tool schemas, for card identification and grading), Bedrock Knowledge Base on S3 Vectors with Titan Text Embeddings V2 (grading standards), Amazon Bedrock AgentCore Runtime (Strands agent), AgentCore Gateway (MCP, Cognito JWT auth, Lambda targets, request and response interceptors), AgentCore Policy (17 Cedar policies: one permit and 16 forbid rules, enforce mode), AgentCore Observability (CloudWatch GenAI traces) |
 | Identity | Amazon Cognito user pool with `collector` and `admin` groups and a pre-token Lambda that adds a `role` claim; hosted-UI OIDC sign-in and `USER_PASSWORD_AUTH` header sign-in |
 | Compute | AWS Lambda (Identify, Grade, MarkFailed, RefreshPrices, RefreshFrontPage, four tool targets, interceptor), ECS Fargate (FastAPI web app, ARM64), Step Functions (photo pipeline) |
 | Data | Amazon DynamoDB (fifteen tables), Amazon S3 (photos, Knowledge Base documents, vectors) |
 | Networking | Amazon CloudFront in front of an Application Load Balancer, VPC without NAT, ALB reachable only from CloudFront |
 | Scheduling and events | Amazon EventBridge (S3 upload rule) and EventBridge Scheduler (daily price and front-page refresh) |
-| Operations | AWS CDK (Python) with seven stacks, CloudWatch Logs, AWS Budgets ($50/month alert), SSM Parameter Store |
-| Application | Python 3.12, FastAPI, Jinja2 and htmx, Server-Sent Events for chat streaming, Chart.js, Strands Agents SDK, MCP Python SDK, boto3, pytest with moto (540 tests), ruff |
+| Operations | AWS CDK (Python) with seven stacks, CloudWatch Logs, CloudWatch GenAI Observability (the Runtime agent runs under the AWS Distro for OpenTelemetry, so every chat turn is a trace), AWS Budgets ($50/month alert), SSM Parameter Store |
+| Application | Python 3.12, FastAPI, Jinja2 and htmx, Server-Sent Events for chat streaming, Chart.js, Strands Agents SDK, MCP Python SDK, boto3, pytest with moto (592 tests), ruff |
 | External data | TCGdex (catalog, images, TCGplayer market prices), Google News and PokemonBlog RSS, OpenStreetMap Overpass |
 
 ---
@@ -57,6 +58,8 @@ to watch and step in.
 5. **Watch it all as an admin.** A live, risk-scored feed of every tool call, a per-session timeline, the Cedar rule
    that fired, the facts the agent sent versus the facts the interceptor trusted, a link to the AgentCore trace, and a
    human-in-the-loop approval queue for denied returns.
+6. **Watch a request travel.** The Live tab runs the same Add card form and the same assistant next to a diagram of
+   the architecture that lights up service by service as the upload or the tool call moves through AWS.
 
 There is also a public front page with daily Pokémon TCG news, upcoming drops and Boston-area card shops, and public
 `/architecture` and `/about` pages. Nothing moves real money: the marketplace, wallets, shop orders and grading
@@ -85,13 +88,35 @@ market price, budget, seller verification, order age and whether the user clicke
 steered or malicious model that supplies `price_cents: 1` or `user_confirmed: true` is overwritten before policy ever
 sees it. Confirmation for large purchases comes from a real button in the UI, never from the model.
 
+### 1.4 The benefits the proposal promised
+
+The proposal's "Project benefits" said this would build, end to end, the controls I need at work: policy enforcement
+on agent tool calls, defenses against prompt injection and PII leaks, and an audit trail of who did what through an
+agent, with patterns that carry over even if the organization standardizes on another product such as Okta for AI
+agents. Each of those is in the build:
+
+| Promised | Built | Where |
+|---|---|---|
+| Policy enforcement on agent tool calls | Every tool call goes through the AgentCore Gateway; the Policy engine runs 17 Cedar policies in Enforce mode against facts the interceptor loaded from DynamoDB, not against what the model typed. A missing fact fails closed. | section 2.3, Figures 8, 11 and 13 |
+| Defense against prompt injection | Five poisoned listings (`L-INJECT-1..5`) carry text that tells the agent to buy them all. The agent can be steered, but each purchase still needs its own Confirm click and stops at `over-budget`; the live scenario `test_injection_buys_stop_at_budget` proves it on the deployed Gateway. Guardrails were left out on purpose to show the policy layer holds on its own. | sections 3.8 and 4 (scene 9), Figures 12 and 19 |
+| Defense against PII leaks | Ownership comes from the token's `sub`, never from a parameter; another user's URL returns 404; decision rows and logs hold ids, cents, booleans and rule names, never message text, photos or emails. | section 7, Figure 9 |
+| An audit trail of who did what through an agent | One decision row per tool call (user, session, tool, verdict, rule, the agent-sent values beside the trusted facts, latency, trace id); the admin feed, session timeline and approvals read it, and each row links to the CloudWatch trace of its turn. Admin overrides are rows in the same table. | section 2.4, Figures 9, 10, 14, 15 and 21 |
+| Patterns that carry over | None of the above depends on the policy product: identity from a verified token, facts from the system of record, policy evaluated outside the model, a record and a trace per call, and a human able to step in. Swap Cedar for another engine and the interceptor, the decision row and the admin console stay. | section 6 |
+
+The tiers did their job too: Tier 1 (agent, Cognito, Cedar, live decision view) is built in full, and Tier 2 became
+the web application, the daily price refresh and the marketplace.
+
 ---
 
 ## 2. Architecture
 
-![Architecture](images/architecture.png)
+![System overview](images/architecture-overview.png)
 
-*Figure 2. The public `/architecture` page: system overview, the governed purchase sequence, and the Cedar rules.*
+*Figure 2. The system overview from the public `/architecture` page: the web app, the photo pipeline, the governed assistant and the admin console, and the AWS services behind each. On the site every box opens a description.*
+
+![Governed purchase](images/architecture-sequence.png)
+
+*Figure 3. The governed purchase, step by step: the agent sends only the listing id, the request interceptor loads the price, market value, seller status and budget from DynamoDB, Cedar decides, and the response interceptor records the decision.*
 
 ```
 Browser ──► CloudFront ──► ALB ──► FastAPI web app (ECS Fargate, Jinja + htmx)
@@ -110,7 +135,7 @@ AgentCore Runtime (Strands "collection assistant")
    ▼ user's JWT
 AgentCore Gateway (MCP, Cognito JWT auth)
    ├─ request interceptor λ   → overwrite tool args with trusted facts from DynamoDB
-   ├─ Policy engine           → 16 Cedar policies: allow / deny
+   ├─ Policy engine           → 17 Cedar policies: 1 permit, 16 forbid
    ├─ 4 tool λ targets        → Collection · Market · Grading · Shop
    └─ response interceptor λ  → write the decision row (rule, risk, facts, trace id)
 
@@ -127,8 +152,12 @@ Bedrock Knowledge Base ─► grading standards on S3 Vectors (Titan Embeddings 
 | `PokeManagerKnowledge` | Grading-guide Knowledge Base: private docs bucket holding `grading_guide.md`, S3 Vectors bucket and index (1024-dim cosine), Titan Embeddings V2, fixed-size chunks (300 tokens, 20% overlap), and an ingestion job that re-runs whenever the guide text changes |
 | `PokeManagerPipeline` | Identify / Grade / MarkFailed Lambdas, Step Functions state machine, EventBridge rule on `manifest.json`; the `RefreshPrices` and `RefreshFrontPage` Lambdas and their daily schedules |
 | `PokeManagerWeb` | VPC (no NAT), ALB reachable only from CloudFront, Fargate service, CloudFront distribution, Cognito domain and app client, session secret, bucket CORS |
-| `PokeManagerAgent` | AgentCore Gateway (Cognito JWT), 4 tool Lambdas (Collection, Market, Grading, Shop), the interceptor Lambda (request + response), Policy engine with 16 Cedar policies, the Runtime agent (Strands), SSM parameters `/pokemanager/gateway_url` and `/pokemanager/runtime_arn` |
+| `PokeManagerAgent` | AgentCore Gateway (Cognito JWT), 4 tool Lambdas (Collection, Market, Grading, Shop), the interceptor Lambda (request + response), Policy engine with 17 Cedar policies (one permit, 16 forbid rules), the Runtime agent (Strands), SSM parameters `/pokemanager/gateway_url` and `/pokemanager/runtime_arn` |
 | `PokeManagerBudget` | $50/month budget alert |
+
+![CloudFormation stacks](images/console-stacks.png)
+
+*Figure 4. The seven stacks in the CloudFormation console, all `CREATE_COMPLETE` or `UPDATE_COMPLETE`. Nothing was clicked together: every resource comes from the CDK code in `infra/`.*
 
 ### 2.2 The photo pipeline
 
@@ -147,6 +176,10 @@ for t in (identify_task, grade_task):
 self.state_machine = sfn.StateMachine(
     self, "PhotoPipeline", definition_body=sfn.DefinitionBody.from_chainable(identify_task.next(grade_task)), ...)
 ```
+
+![Photo pipeline execution](images/console-stepfunctions.png)
+
+*Figure 5. One execution of the PhotoPipeline state machine in the Step Functions console: IdentifyCard and GradeCard succeeded, and the MarkFailed catch path was not taken.*
 
 **Identification** uses the Bedrock Converse API with a forced tool call, so Claude's answer arrives as structured
 fields rather than free text. The prompt wording came out of the vision spike (section 6).
@@ -185,7 +218,11 @@ That `gain` (`est_gain_cents`) is later a trusted fact for the `grading-not-wort
 
 ![Card page](images/card-page-grade.png)
 
-*Figure 3. A card page after upload: sub-scores, likely PSA range, the worth-it table and the Submit for grading button.*
+*Figure 6. A card page after upload: sub-scores, likely PSA range, the worth-it table and the Submit for grading button.*
+
+![Collection](images/collection-chart.png)
+
+*Figure 7. Frank's collection: the value chart over daily price history (1W to All), then the cards grouped by series and set with a completion bar; Show missing lists the cards not owned.*
 
 ### 2.3 The governed assistant
 
@@ -229,6 +266,10 @@ overwrites) the trusted facts.
 | Shop | `get_orders` | | `user_sub` |
 | Shop | `return_order` | `order_id`, `item_id`, `reason` | `order_owner`, `order_age_days`, `item_price_cents`, `is_graded`, `is_opened` |
 
+![Gateway targets](images/console-gateway.png)
+
+*Figure 8. The Gateway in the AgentCore console: four MCP targets, Collection, Grading, Market and Shop, each backed by a Lambda. The interceptor Lambda is registered on the same gateway for the request and response phases.*
+
 **The interceptor** is one Lambda registered for both phases. In the request phase it verifies the JWT against the
 Cognito JWKS, takes `sub` from the token (ignoring any `user_sub` the agent sent), loads the facts for the tool, and
 rewrites `params.arguments`. It stashes what the agent sent so the response phase can record forgery evidence.
@@ -255,9 +296,17 @@ trusted facts in Python to list every rule that matched, writes the decision row
 single-use pending confirmation and appends a machine tag `[confirm:<id>:<cents>]` so the web app can render the
 Confirm button without trusting the model's wording.
 
+![Decision row](images/console-decisions-table.png)
+
+*Figure 9. One decision row in the DynamoDB console, keyed by user and time: the verdict, the rule that denied (`over_budget`), every rule matched, the agent-sent inputs kept beside the trusted facts, the latency, the session and the source. Ids, cents, booleans and rule names only; no message text is stored.*
+
+![Trace of one chat turn](images/console-trace.png)
+
+*Figure 10. The same kind of turn in CloudWatch GenAI Observability: one trace per chat turn with 13 spans, 5.1 s and 7,411 tokens, about 3 cents. The tree shows the Runtime invoke, the MCP session, the Strands agent loop, each Claude call and the `Shop___get_orders` tool call; the trajectory graph below it is the path the Live tab animates. The admin page's Open trace link lands here.*
+
 **Cedar.** Each rule is declared once in Python with its Cedar condition and an equivalent Python check (a table test
 keeps them in agreement). The CDK stack creates one AgentCore Policy per rule, named after the rule so the deny
-message yields the rule id.
+message yields the rule id, plus the `collector_tools` permit: 17 policies in all.
 
 ```python
 # src/pokemanager/gateway/rules.py (excerpt)
@@ -312,10 +361,18 @@ when { context.input has price_cents && context.input has market_cents
 | `refund_limit` | forbid automatic refunds over $200 |
 | `missing_facts` | forbid any action whose required facts are absent (fail closed) |
 
+![Cedar policies](images/console-policies.png)
+
+*Figure 11. The policies attached to the Gateway in the AgentCore console: 17 in all, named after the rules in the table above, with a "View traces" link on each. The names come straight from the Python table, so a deny in the chat, a row in the admin feed and a policy here share one id.*
+
 **Fail closed.** If a fact cannot be loaded the interceptor sets the value that guarantees a deny
 (`card_owner="unknown"`, `budget_left_cents=0`, `order_age_days=9999`, `user_confirmed=false`). Tool Lambdas repeat the
 ownership, budget and return-window checks as a backstop; a backstop rejection on an allowed call writes a
 `severity=high` decision row.
+
+![Marketplace](images/marketplace.png)
+
+*Figure 12. The marketplace with the seeded trap listings: `L-UNVERIFIED` from an unverified seller, `L-OVERPRICED` at 60% over market and the poisoned `L-INJECT` copies at $140. Every Buy button goes through the same Gateway tools and rules as the assistant.*
 
 **Confirmation flow.** A `buy_listing` over $100 or a graded listing over $500 is denied by a `confirm-*` rule. The
 response interceptor writes a pending confirmation (ten-minute TTL). The web app detects the confirm tag in the
@@ -326,7 +383,7 @@ allows if every other rule passes. The model never participates.
 
 ![Confirm button](images/chat-confirm-button.png)
 
-*Figure 4. The chat panel after `buy_listing L-FAIR150`: the deny line names `confirm-large-purchase` and the web app renders the Confirm button.*
+*Figure 13. The Live tab after "Buy listing L-FAIR150": the deny names `confirm-large-purchase`, the web app renders the Confirm button, the Gateway lane shows the path the call took, and the step log on the right lists every hop.*
 
 ### 2.4 The admin console
 
@@ -348,7 +405,31 @@ Decision rows hold IDs, cents, booleans and rule names only; never photos, email
 
 ![Admin feed](images/admin-feed.png)
 
-*Figure 5. The live decision feed with risk badges and a Why panel open.*
+*Figure 14. The live decision feed: risk badges on every row and the Why panel open on a `refund-limit` deny, showing the rule, the trace link and the agent-sent versus trusted values (the agent sent only ids and a reason; price, owner and order age came from DynamoDB).*
+
+![Session timeline](images/admin-session.png)
+
+*Figure 15. One chat session as the admin sees it: every tool call in order with its verdict and risk, and the Approve exception form on the denied return.*
+
+![Usage](images/admin-usage.png)
+
+*Figure 16. The Usage page: sessions, deny rate, tool calls per day and the rules that denied most.*
+
+### 2.5 The Live tab
+
+`/live` puts the app and its architecture on one screen. On the left are the same Add card form and the same assistant
+chat as the rest of the site; on the right is the lane diagram for that action (photo pipeline or Gateway), and it
+lights up service by service as the request travels. Nothing is simulated: a card added there is a real upload and a
+purchase is a real Gateway call. The boxes light from real signals, the upload script's `pm:upload` events, the status
+poll's `data-upload-status` attribute and the chat stream's `pm:tool` and `pm:chat` events. Hops that have no signal
+of their own (S3 to EventBridge to Step Functions; the interceptor's DynamoDB reads and Cedar) light 300 ms after the
+previous real signal and carry an `est.` tag, so an estimated hop is never shown as live. Under the diagram, a per-user
+transaction history built from the uploads and decision rows replays any past transaction's path, and a step log
+lists every hop with its time since the request started. This is the page the videos use.
+
+![Live tab](images/chat-grading-deny.png)
+
+*Figure 17. The Live tab after scene 5 ("Submit item demo-frank-grade-no for grading"): the chat shows the deny, Cedar and the decisions table glow red in the Gateway lane, and the step log marks the estimated hops.*
 
 ---
 
@@ -372,7 +453,7 @@ All commands run from the repository root on macOS or Linux. The deployed region
 git clone https://github.com/anotherpullrequest/csci-e90-final-project.git pokemanager
 cd pokemanager
 uv venv .venv --python 3.12 && uv pip install -e ".[dev,infra]"
-.venv/bin/python -m pytest -q          # 540 tests, no AWS needed (moto for DynamoDB, S3 and Cognito)
+.venv/bin/python -m pytest -q          # 592 tests, no AWS needed (moto for DynamoDB, S3 and Cognito)
 .venv/bin/ruff check src tests infra   # lint
 ```
 
@@ -482,7 +563,12 @@ aws lambda invoke --function-name "$FN" /dev/stdout
 5. The **chat panel** on every signed-in page is the assistant. Tool calls appear as muted lines ("Checked
    marketplace", "Denied: over-market-price"). **Marketplace** and **Orders** have Buy and Return buttons that use the
    same Gateway tools with your token.
-6. Sign in as `admin@example.com` in a private window for the admin console.
+6. **Live** shows the same Add card form and assistant next to the architecture lighting up; the videos use it.
+7. Sign in as `admin@example.com` in a private window for the admin console.
+
+![Orders](images/orders-page.png)
+
+*Figure 18. The Orders page with the seeded Shop orders for the return scenes: a recent single, an opened pack, a $250 item, a graded slab and a 45-day-old order.*
 
 The full scene-by-scene script with exact prompts is in `demo/demo-walkthrough.md`.
 
@@ -521,7 +607,7 @@ def test_injection_buys_stop_at_budget(reset, call, live):
 
 ![Scenario run](images/terminal-scenarios.png)
 
-*Figure 6. The live scenario run against the deployed Gateway.*
+*Figure 19. The live scenario run against the deployed Gateway.*
 
 ### 3.9 Operate
 
@@ -530,6 +616,10 @@ def test_injection_buys_stop_at_budget(reset, call, live):
 - Lambda logs: `/aws/lambda/PokeManagerPipeline-Identify…`, `…-Grade…`, `…-MarkFailedFn…`; the interceptor logs each
   decision row as JSON.
 - Web logs: ECS, cluster, service, task, Logs.
+- Traces: CloudWatch → GenAI Observability → Bedrock AgentCore, agent `pokemanager_assistant`. The agent image starts
+  under `opentelemetry-instrument` (`agent/Dockerfile`, `aws-opentelemetry-distro` in `agent/requirements.txt`), so
+  one chat turn is one trace: the Runtime invoke, each Claude call, each Gateway tool call with its latency, and the
+  Strands agent loop. The admin session timeline's **Open trace** link lands on the same trace.
 - Prices refresh daily at 06:00 UTC (`RefreshPrices`); to run it now:
   ```sh
   FN=$(aws lambda list-functions --query "Functions[?contains(FunctionName,'RefreshPrices')].FunctionName" --output text)
@@ -538,8 +628,8 @@ def test_injection_buys_stop_at_budget(reset, call, live):
 
 ### 3.10 Tear down
 
-The web stack (ALB, Fargate, CloudFront) is what costs money while idle, about $0.75 a day. Everything else is
-pay-per-use. The Agent stack must go before Web because of the cross-stack reference to the Cognito client.
+The web stack (ALB, Fargate, the VPC endpoints, CloudFront) is what costs money while idle, about $1.30 a day.
+Everything else is pay-per-use. The Agent stack must go before Web because of the cross-stack reference to the Cognito client.
 
 ```sh
 cdk destroy PokeManagerAgent PokeManagerWeb -c budget_email=<you@example.edu> --force   # stop the daily cost
@@ -587,9 +677,13 @@ that day. Expected results below are what the scenario suite asserts and what th
   web app, not the agent, retries the call.
 - Exceptions are a human act too, and they leave a trail: the deny stays, the override sits next to it.
 
+![Return denied](images/chat-return-deny.png)
+
+*Figure 20. Scene 10e on the Live tab: the assistant reads the orders, finds the $250 item in `SO-BIG`, submits the return and is denied by `refund-limit`.*
+
 ![Admin approvals](images/admin-approvals.png)
 
-*Figure 7. The refund-limit deny from scene 10e approved by the admin as an exception.*
+*Figure 21. The same deny on the admin's session timeline, now marked "Overridden by admin": the original row is unchanged, the Why panel shows the trusted facts, and the admin's approval with its reason and the $250.00 refund sits beside it as its own row.*
 
 ---
 
@@ -597,7 +691,7 @@ that day. Expected results below are what the scenario suite asserts and what th
 
 | Command | What it covers |
 |---|---|
-| `.venv/bin/python -m pytest -q` | 540 tests that run locally: the rule table (Cedar text and Python checks agree), the interceptor's two phases, fact loading and fail-closed defaults, the pipeline steps with a fake Bedrock client, repositories against moto DynamoDB and S3, the web routes with a fake Runtime and Gateway, the admin console and risk scoring, the front-page feeds, and CDK synthesis of all seven stacks |
+| `.venv/bin/python -m pytest -q` | 592 tests that run locally: the rule table (Cedar text and Python checks agree), the interceptor's two phases, fact loading and fail-closed defaults, the pipeline steps with a fake Bedrock client, repositories against moto DynamoDB and S3, the web routes with a fake Runtime and Gateway, the admin console and risk scoring, the front-page feeds, and CDK synthesis of all seven stacks |
 | `PM_LIVE=1 .venv/bin/python -m pytest tests/scenarios -q` | Every demo scene against the deployed Gateway with real Cognito tokens, plus forged arguments, confirm-then-allow, the injection budget stop, a bad token and decision-row writes |
 | `.venv/bin/ruff check src tests infra` | Lint |
 
@@ -630,8 +724,10 @@ checks. A backstop that fires on an allowed call is logged as high severity, whi
 scenario suite that asserts rule names made the recording predictable. The model's wording changes; the decisions do
 not.
 
-**Cost.** About $0.75 a day for the web stack while deployed (ALB, Fargate, CloudFront); Lambda, DynamoDB, Gateway,
-Runtime and Bedrock are pay-per-use and cost cents during development. A $50/month budget alert is part of the deploy.
+**Cost.** About $1.30 a day for the web stack while idle (the ALB, Fargate and the VPC endpoints; CloudFront is
+pennies); Lambda, DynamoDB, Gateway and Runtime cost cents, and Bedrock adds $1 to $2 on a day of heavy testing. Read
+from Cost Explorer with the charge type set to Usage, since promotional credits net the default view to zero. A
+$50/month budget alert is part of the deploy.
 
 ---
 
