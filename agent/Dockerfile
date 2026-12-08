@@ -8,4 +8,4 @@ COPY src/pokemanager/agent /app/pokemanager/agent
 COPY agent/app.py /app/app.py
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8080
-CMD ["python", "app.py"]
+CMD ["opentelemetry-instrument", "python", "app.py"]
